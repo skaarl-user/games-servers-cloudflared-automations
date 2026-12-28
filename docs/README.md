@@ -16,6 +16,7 @@ This page is the index of the documentation. Add a line here when you add a docu
 | [`security/yubikey.md`](security/yubikey.md) | The YubiKey procedure |
 | [`security/threat-model.md`](security/threat-model.md) | The attackers, the threats, and the measures |
 | [`architecture/`](architecture/README.md) | The module design |
+| [`architecture/game-definitions.md`](architecture/game-definitions.md) | The format of a game definition |
 | [`architecture/implementation-plan.md`](architecture/implementation-plan.md) | The sessions and threads of the implementation |
 
 ## Where to put a new document
