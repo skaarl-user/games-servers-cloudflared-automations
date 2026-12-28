@@ -10,9 +10,12 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Authenticode signature | A signature that tells Windows the publisher of a program. |
 | Core | The Rust library that manages game servers. It does not depend on the GUI. |
 | Daemon | The program `gsmd`. It operates in the background and owns the game servers. |
+| Default | A value in the program. The software uses it when no override file replaces it. |
 | Dependency | A program that an add-on or a game server needs, such as `cloudflared` or Java. |
+| Development container | The Linux container that contains all the tools for the build and the checks. |
 | DMZ | A router function that sends all unassigned incoming traffic to one computer. |
 | Draft release | A GitHub release that the owner did not publish. |
+| Feature | A part of a configuration module, for example one game server in the module `servers`. |
 | FOSS | Free and open-source software. All persons can use, change, and redistribute it. |
 | Game definition | The data file that describes one game to the core. |
 | Game server | A program that hosts one game for its players. |
@@ -24,9 +27,11 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Isolation test | A test that does the actions of an attacker in the isolation. Each action must fail. |
 | Last good version | The last installed version that passed all checks. |
 | Launcher | The program `gsm-launcher`. It operates in the isolation, starts one game server, and carries its traffic. |
+| Layer | A directory with override files: one for the computer, and one for the user. |
 | Local protocol | The messages between the daemon and its clients on the same computer. |
 | Manifest | The signed list of the files, hashes, and version of a release. In TUF, it is the targets file with `releases.json`. |
 | Metadata | The four signed files of TUF: root, targets, snapshot, and timestamp. |
+| Module | A named group of settings, for example `daemon` or `servers`. |
 | Override file | A configuration file that replaces only the values that it contains. |
 | Owner | The only developer. The owner makes the product, security, and release decisions. |
 | Player | A person who connects to a game server. |
@@ -42,6 +47,8 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Server Manager only | The mode without a network add-on. The software hides all network functions. |
 | Session pull request | The pull request from `develop` into `main` for one session. |
 | Session | A group of threads that ends with one merge into `main`. |
+| SBOM | Software bill of materials. A list of all the components in a program. |
+| Source | The origin of a configuration value: the default, or a line in an override file. |
 | Stable release | A fully tested release from `main`. |
 | Thread | One unit of work with its own branch and pull request. |
 | TUF | The Update Framework. A published standard for secure updates. |
