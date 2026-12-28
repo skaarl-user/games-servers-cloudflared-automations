@@ -1,4 +1,9 @@
-# Starts the isolation tests in a window that stays open, and keeps the results in a file.
-# The steps are in docs/setup/isolation-tests.md.
-$test = 'C:\kit\test-isolation.ps1 *>&1 | Tee-Object C:\results\results.txt; Write-Host "END OF THE TEST"'
-Start-Process powershell.exe -ArgumentList '-NoExit', '-ExecutionPolicy', 'Bypass', '-Command', $test
+# Does the isolation tests in Windows Sandbox, and keeps the results in a file on the computer.
+# gsm-isolation.wsb starts it. The steps are in docs/setup/isolation-tests.md.
+$results = 'C:\results\results.txt'
+try {
+  C:\kit\test-isolation.ps1 *>&1 | Tee-Object $results
+} catch {
+  "FAIL  $_" | Tee-Object -Append $results
+}
+'END OF THE TEST' | Tee-Object -Append $results
