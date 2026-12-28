@@ -112,11 +112,25 @@ The author of a modpack can add a server file, for example `ServerFiles-8.8.zip`
 |---|---|
 | Our key in the program | Not permitted. All persons could read the key. Our rules also forbid it. |
 | Our key on our own server | It needs a server, and the terms do not permit a proxy server |
-| Each user gets a key | CurseForge examines each application [9]. It deletes accounts of persons who are not game developers and did not ask for a key [10]. |
+| Each user gets a key and types it in our software | Possible as an option. See [below](#a-key-from-the-user). |
 | **The user downloads the server file in the browser** | Permitted without a key. The user selects the file in our software. |
 | Read the mods from the user's launcher | Possible for modpacks without a server file. The software must find and remove the mods for the client. Not examined. |
 
 Some other launchers contain a key. We did not find a written permission for this.
+
+### A key from the user
+
+The owner proposed this method. An existing server tool uses it: each user makes a key in the CurseForge console [17].
+
+- Our software contains no key, and we share no key.
+- The service has a field for the hashes of each file [10]. The software can thus possibly verify the download.
+- The user needs a developer account. This is difficult for a person who is not a coder.
+- CurseForge deletes accounts of persons who are not game developers and did not ask for a key [10].
+- The terms do not say clearly if a user can have a key for the software of a different person. Ask CurseForge first.
+- Authors can block downloads by other software. The browser method is then still necessary.
+- Keep the key in a private file, outside the isolation. Send it only to the CurseForge hosts, and not after a redirect to a different host.
+
+Recommendation: use the browser method as the default, and the key as an option. Nobody tested this method.
 
 ### The browser method
 
@@ -232,7 +246,7 @@ On 2026-12-28, the owner decided that modpacks come in the release after the fir
 
 ## Sources
 
-Items 5, 11, 13, 15, and 16 are not vendor documentation. We read items 8 to 10 directly, and the other pages only through a search service.
+Items 5, 11, 13, 15, 16, and 17 are not vendor documentation. We read items 8 to 10 directly, and the other pages only through a search service.
 
 1. [Log4Shell, Mojang](https://www.minecraft.net/en-us/article/important-message--security-vulnerability-java-edition)
 2. [Minecraft agreement](https://www.minecraft.net/en-us/eula)
@@ -250,3 +264,4 @@ Items 5, 11, 13, 15, and 16 are not vendor documentation. We read items 8 to 10 
 14. [tModLoader server tools](https://docs.tmodloader.net/docs/stable/md__github_workspace_src_t_mod_loader__terraria_release_extras__dedicated_server_utils__r_e_a_d_m_e.html)
 15. [Status of tModLoader](https://1up-servers.com/en/blog/is-tmodloader-updated-for-1-4-5/)
 16. [TShock and Terraria 1.4.6](https://www.gameserverkings.com/blog/terraria-crossplay-phase-two/)
+17. [CurseForge modpacks, docker-minecraft-server](https://docker-minecraft-server.readthedocs.io/en/latest/types-and-platforms/mod-platforms/auto-curseforge/)
