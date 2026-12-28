@@ -2,5 +2,5 @@
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "control-flow-guard", "-C", "target-feature=+crt-static"]
 
-[target.x86_64-unknown-linux-gnu]
-rustflags = ["-C", "relocation-model=pie", "-C", "relro-level=full"]
+# Linux needs no flags, because Rust uses PIE and full RELRO by default.
+# Do not set `relocation-model=pie`. It also changes the procedural macros, and they then fail to load.
