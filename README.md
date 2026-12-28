@@ -51,8 +51,11 @@ An add-on cannot carry the traffic of all games. The software will tell the user
 
 ## License and disclaimer
 
-The proposed license is `MIT OR Apache-2.0`. The owner did not confirm it at this time.
-The texts are [`LICENSE-MIT`](LICENSE-MIT) and [`LICENSE-APACHE`](LICENSE-APACHE).
+Copyright (C) 2026 SkaarlK
+
+This software is free software under the GNU General Public License, version 3 or later (`GPL-3.0-or-later`).
+You can use, change, and redistribute it. If you distribute it, you must supply the source code under the same license.
+The full text is in [`LICENSE`](LICENSE).
 
 This software has no guarantee of any kind. You use it at your own risk.
 Read the [disclaimer](DISCLAIMER.md) before you use this software.

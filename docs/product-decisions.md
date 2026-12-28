@@ -49,12 +49,17 @@ The other rules for `unsafe` code are in [`CLAUDE.md`](../CLAUDE.md).
 
 ## License
 
-**Status: proposed. The owner must confirm the license before the merge.**
+The license is the GNU General Public License, version 3 or later. The SPDX identifier is `GPL-3.0-or-later`.
+The copyright name is `SkaarlK`. The license text is in [`LICENSE`](../LICENSE).
 
-The proposal is `MIT OR Apache-2.0`. Each user can select one of the two licenses.
-Both licenses permit free use, change, and redistribution. Both exclude warranty and limit liability.
-The license texts are [`LICENSE-MIT`](../LICENSE-MIT) and [`LICENSE-APACHE`](../LICENSE-APACHE).
-The additional statements of the owner are in [`DISCLAIMER.md`](../DISCLAIMER.md).
+- All persons can use, change, and redistribute the software.
+- A person who distributes the software must supply its source code under the same license.
+- The license does not permit closed-source versions.
+- Use only dependencies that have a license compatible with `GPL-3.0-or-later`.
+- Apply this rule to the comparison of GUI frameworks.
+- Make `cargo-deny` stop the checks if a dependency has a different license.
+
+The statements of the owner about guarantees and security are in [`DISCLAIMER.md`](../DISCLAIMER.md).
 
 ## Items for Session 2
 

@@ -30,6 +30,7 @@ The scope of the first release is in `docs/product-decisions.md`. Read it before
 - Write one instruction in each sentence. Use the active voice.
 - Use one term for one thing. Keep the glossary in `docs/glossary.md`.
 - Do not change code identifiers, commands, or quoted text to obey these rules.
+- `DISCLAIMER.md` is an exception, because it is in the voice of the owner. Do not change its text without the owner's approval.
 
 ## Sessions and threads
 
@@ -266,6 +267,7 @@ Use these published standards and record each exception in an ADR:
 - Versions and changes: Semantic Versioning, Conventional Commits, and Keep a Changelog.
 - Security: NIST SSDF (SP 800-218), applicable OWASP ASVS controls, and SLSA for build provenance.
 - Supply chain: a committed lockfile, `cargo-deny`, `cargo-audit`, and an SBOM for each stable release.
+- License: `GPL-3.0-or-later`. Use only dependencies that have a compatible license.
 
 Give priority to security, performance, maintainability, and readability.
 
