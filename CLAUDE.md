@@ -15,6 +15,16 @@ Build a production-grade game server manager in Rust, with a GUI.
 
 The scope of the first release is in `docs/product-decisions.md`. Read it before you design or build a feature.
 
+## Public and private information
+
+This repository is public, and its history is permanent.
+
+- Put project knowledge in `docs/`. Put research in `docs/research/`.
+- Do not write facts about the owner, the user, their computers, or their accounts here.
+- This rule also applies to commits and pull requests.
+- Do not commit names, user names, IP addresses, serial numbers, or screenshots of a personal computer.
+- Keep this information only in the project memory. If you are not sure, keep the information private.
+
 ## Project phase
 
 - There is one developer and one user. The user is not a coder.
@@ -71,6 +81,7 @@ To prevent conflicts:
 Session pull request:
 
 - Keep one draft pull request from `develop` into `main` for the full session.
+- GitHub refuses a pull request without new commits. Open it after the first squash-merge of the session.
 - Do not change this pull request to ready. Do not merge it. Only the owner does these steps.
 - Remind the owner to use a merge commit. A squash makes `develop` and `main` diverge.
 
@@ -188,11 +199,11 @@ Network limits:
 - Let the user select the method. Recommend `winget` on Windows 11 when it is available.
 - Do not install a package manager only to get a dependency.
 - Verify the publisher signature or the published checksum before you run a downloaded file. If the check fails, stop.
-- The owner supplied two screenshots of installation methods for Cloudflared and Tailscale. Use them as a start point only.
+- The start point is `docs/research/dependency-installation.md`. It comes from two screenshots of the owner.
 - Confirm each command in the vendor documentation. The screenshots contain errors:
   - `TS_NETWORKDEVICES="hide"` hides a menu item in the Tailscale client. It does not hide a network adapter.
   - Homebrew does not operate natively on Windows. It operates in WSL.
-- The owner's computer does not have Chocolatey, Scoop, Homebrew, or Docker. The owner uses rootless Podman.
+- Do not assume that Chocolatey, Scoop, Homebrew, or Docker is available.
 
 ## Updates and integrity
 
