@@ -9,7 +9,7 @@ This page is the index of the documentation. Add a line here when you add a docu
 | [`setup/github-settings.md`](setup/github-settings.md) | The GitHub settings that the owner must apply |
 | [`research/`](research/README.md) | Facts and open items for later sessions |
 | [`adr/`](adr/README.md) | The architecture decision records (ADRs) and their template |
-| `security/yubikey.md` | The YubiKey procedure. A different thread writes this document. |
+| [`security/yubikey.md`](security/yubikey.md) | The YubiKey procedure |
 
 ## Where to put a new document
 
