@@ -10,6 +10,11 @@ The first release supports two games:
 - Minecraft Java Edition.
 - Terraria, the Steam version for desktop computers.
 
+The first release supports only the normal servers, without mods.
+Support for Minecraft modpacks comes in the release after it. Modrinth and FTB are first, and the CurseForge server files are next.
+For CurseForge, the default is a server file that the user downloads in the browser. As an option, the user can supply their own CurseForge key.
+The facts are in [the research](research/server-files-and-modpacks.md).
+
 ## Operating systems
 
 | Stage | Operating systems |
