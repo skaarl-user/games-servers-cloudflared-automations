@@ -70,4 +70,5 @@ The statements of the owner about guarantees and security are in [`DISCLAIMER.md
 ## Items for Session 2
 
 - Decide how the updater and `pacman` operate together. Two programs must not replace the same files.
+- Read the [research](research/README.md) about the add-ons, the dependencies, and Windows.
 - Confirm that headless use is feasible on each operating system.

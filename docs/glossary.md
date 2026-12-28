@@ -18,6 +18,7 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Owner | The only developer. The owner makes the product, security, and release decisions. |
 | Player | A person who connects to a game server. |
 | Port forwarding | A router rule that sends the traffic of one port to one computer. |
+| Quick Tunnel | A temporary Cloudflare tunnel that does not need an account. |
 | Release candidate (RC) | A pre-release build from `develop`. |
 | Ruleset | A named list of GitHub rules for branches or tags. |
 | Server Manager only | The mode without a network add-on. The software hides all network functions. |
