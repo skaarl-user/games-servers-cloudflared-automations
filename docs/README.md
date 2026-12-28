@@ -10,6 +10,9 @@ This page is the index of the documentation. Add a line here when you add a docu
 | [`research/`](research/README.md) | Facts and open items for later sessions |
 | [`adr/`](adr/README.md) | The architecture decision records (ADRs) and their template |
 | [`security/yubikey.md`](security/yubikey.md) | The YubiKey procedure |
+| [`security/threat-model.md`](security/threat-model.md) | The attackers, the threats, and the measures |
+| [`architecture/`](architecture/README.md) | The module design |
+| [`architecture/implementation-plan.md`](architecture/implementation-plan.md) | The sessions and threads of the implementation |
 
 ## Where to put a new document
 
@@ -17,7 +20,7 @@ This page is the index of the documentation. Add a line here when you add a docu
 |---|---|
 | `docs/setup/` | Procedures that prepare a computer, an account, or a service |
 | `docs/security/` | The threat model and the security procedures |
-| `docs/architecture/` | The module design. Session 2 makes this directory. |
+| `docs/architecture/` | The module design and the implementation plan |
 | `docs/research/` | Facts with sources, before a decision |
 | `docs/adr/` | One file for each architecture decision |
 

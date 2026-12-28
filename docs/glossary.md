@@ -6,30 +6,45 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 |---|---|
 | Add-on | An optional component that makes a game server available through a network. |
 | ADR | Architecture decision record. A document that gives one design decision and its reasons. |
+| Attestation (GitHub) | A signed statement from GitHub about the source code and the workflow of a file. |
 | Authenticode signature | A signature that tells Windows the publisher of a program. |
 | Core | The Rust library that manages game servers. It does not depend on the GUI. |
+| Daemon | The program `gsmd`. It operates in the background and owns the game servers. |
+| Dependency | A program that an add-on or a game server needs, such as `cloudflared` or Java. |
 | DMZ | A router function that sends all unassigned incoming traffic to one computer. |
 | Draft release | A GitHub release that the owner did not publish. |
 | FOSS | Free and open-source software. All persons can use, change, and redistribute it. |
+| Game definition | The data file that describes one game to the core. |
 | Game server | A program that hosts one game for its players. |
 | Git key | The `ed25519-sk` key on a YubiKey that signs the commits of the owner. |
 | Headless use | Operation through the command-line interface, without the GUI. |
+| Helper | The program `gsm-helper`. It does one task with administrator rights on Windows. |
 | Immutable release | A published GitHub release whose files and tag cannot change. |
-| Manifest | The signed file that lists the files, hashes, and version of a release. |
+| Isolation | The limits that stop a game server from reaching the files, the programs, and the network of the user. |
+| Isolation test | A test that does the actions of an attacker in the isolation. Each action must fail. |
+| Last good version | The last installed version that passed all checks. |
+| Launcher | The program `gsm-launcher`. It operates in the isolation, starts one game server, and carries its traffic. |
+| Local protocol | The messages between the daemon and its clients on the same computer. |
+| Manifest | The signed list of the files, hashes, and version of a release. In TUF, it is the targets file with `releases.json`. |
+| Metadata | The four signed files of TUF: root, targets, snapshot, and timestamp. |
 | Override file | A configuration file that replaces only the values that it contains. |
 | Owner | The only developer. The owner makes the product, security, and release decisions. |
 | Player | A person who connects to a game server. |
 | Port forwarding | A router rule that sends the traffic of one port to one computer. |
+| Private file | A file that only its user can read. |
 | Quick Tunnel | A temporary Cloudflare tunnel that does not need an account. |
 | Release candidate (RC) | A pre-release build from `develop`. |
 | Release key | The Ed25519 key in PIV slot 9c of a YubiKey that signs the manifest of each release. |
 | Release signature | The signature that the owner makes with the release key. The updater verifies it. |
+| Resolver | The function that finds the address of a host name. |
+| Root | The metadata file that lists the permitted release keys. |
 | Ruleset | A named list of GitHub rules for branches or tags. |
 | Server Manager only | The mode without a network add-on. The software hides all network functions. |
 | Session pull request | The pull request from `develop` into `main` for one session. |
 | Session | A group of threads that ends with one merge into `main`. |
 | Stable release | A fully tested release from `main`. |
 | Thread | One unit of work with its own branch and pull request. |
+| TUF | The Update Framework. A published standard for secure updates. |
 | Tunnel | An outgoing connection that carries incoming traffic to a game server. |
 | Update channel | A sequence of releases that the updater follows: `stable` or `rc`. |
 | UPnP | A protocol that lets software add port forwarding rules to a router. |
