@@ -36,7 +36,7 @@ flowchart TD
 | Crate | Type | Task | Main dependencies |
 |---|---|---|---|
 | `gsm-core` | Library, pure | Configuration, game definitions, server states, add-on comparison, versions, and message types | `serde`, `serde_json`, `toml` |
-| `gsm-os` | Library | Processes, isolation, private files, directories, and the local protocol. The only crate with `unsafe` code. | `interprocess`, `landlock`, `win32job` |
+| `gsm-os` | Library | Processes, isolation, private files, directories, and the local protocol. The only crate with `unsafe` code. | `interprocess`, `landlock`, `rustix`, `windows-sys` |
 | `gsm-net` | Library | The HTTP client, the Quad9 resolver, and verified downloads | `reqwest`, `hickory-proto` |
 | `gsm-update` | Library | TUF, the selection of an update, and the check of installed files. It has no network code. | `tough` |
 | `gsm-deps` | Library | Finds and starts the installation methods for Java, the XNA Framework, and the add-on programs | None |
@@ -156,7 +156,7 @@ The daemon answers each request with the number of the request. It also sends ev
 |---|---|---|
 | Core | All states, all configuration rules, and each game definition | Cloud environment |
 | Update | All attacks in the [experiments](../research/architecture-experiments.md#signed-updates), with test keys | Cloud environment |
-| Isolation | All attacks of [ADR 0011](../adr/0011-game-server-isolation.md#isolation-tests), with a test program and the real game servers | Container for Linux. `rc.yml` and `release.yml` for Windows. |
+| Isolation | All attacks of [ADR 0011](../adr/0011-game-server-isolation.md#isolation-tests), with a [test program](../setup/isolation-tests.md) and the real game servers | Container for Linux. Windows Sandbox before a merge. `rc.yml` and `release.yml` for Windows. |
 | Linux edges | Processes, the local protocol, and the daemon with a small test server | Container |
 | Windows edges | Pipes, job objects, helper, installation, update, and rollback | `release.yml` |
 | GUI | The update function and the view function, without a window | Cloud environment |

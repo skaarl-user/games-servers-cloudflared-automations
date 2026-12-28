@@ -47,7 +47,6 @@ toml = "1.2.3"
 # ADR 0003: earlier versions have security defects.
 tough = { version = "0.24.1", default-features = false }
 url = "2.5.9"
-win32job = "2.1.0"
 windows-sys = "0.61.2"
 zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
 

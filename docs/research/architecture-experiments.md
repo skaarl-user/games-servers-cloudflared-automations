@@ -115,9 +115,27 @@ An earlier test started the same server and a Java 21 program with Landlock only
 
 We did not test the Minecraft server, because a person must accept its agreement first. We did not test Arch Linux.
 
+### The implementation
+
+The program [`gsm-isolation-test`](../setup/isolation-tests.md) did the attacks against the implementation of Session 4 on 2026-12-28.
+
+| Computer | Result |
+|---|---|
+| Linux 6.18, with Java 25 and the Terraria server | 77 of 77 tests passed |
+| Linux 7.3 with `systemd` 262, in a virtual machine | 65 of 65 tests passed, with the memory limit and with the limit for UDP |
+| Docker container with Ubuntu 26.04 | 63 of 63 tests passed with the options in [development](../setup/development.md#use-the-container) |
+| Rootless Podman container with Ubuntu 26.04, with the network of the computer | 63 of 63 tests passed with the same options |
+
+The numbers are different, because some tests need Java, Terraria, or `systemd`.
+Without the options, the containers do not permit `bubblewrap`. The software then did not start the game server. This is correct.
+
 ## Isolation on Windows
 
-Nobody tested our design on Windows. These facts come from other projects and from the documentation of Microsoft:
+Nobody tested our design on Windows.
+We started the programs with Wine, which has no AppContainer. The launcher found the hole and refused to start the game server.
+With a changed copy without this check, the relay, the stop command, and the stop after a failure of the daemon operated.
+
+These facts come from other projects and from the documentation of Microsoft:
 
 - A project started Java in a more limited AppContainer on Windows 11 build 26300. Java needed the right `registryRead` [1].
 - A different project started the Minecraft client 26.3 in AppContainer. Java 24 and later needed corrections [2].
@@ -146,7 +164,8 @@ The cloud environment blocks the tunnel port 7844. Thus, we only read the source
 We read the source code of two crates. We did not run them.
 
 - `interprocess` 2.4.11 can set an access list on a pipe. It refuses remote clients by default, and it can detect an existing pipe.
-- `win32job` 2.1.0 can limit the memory and stop all processes of a job.
+- `win32job` 2.1.0 can stop all processes of a job. It limits only the working set of a process, and not the memory of the job.
+  An earlier version of this document was incorrect here. Thus, `gsm-os` uses the Windows functions directly.
 
 ## Sources
 

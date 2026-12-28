@@ -45,6 +45,7 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Port forwarding | A router rule that sends the traffic of one port to one computer. |
 | Private file | A file that only its user can read. |
 | Quick Tunnel | A temporary Cloudflare tunnel that does not need an account. |
+| Relay | The connection that carries the traffic of the players from the daemon into the isolation. |
 | Release candidate (RC) | A pre-release build from `develop`. |
 | Release key | The Ed25519 key in PIV slot 9c of a YubiKey that signs the manifest of each release. |
 | Release signature | The signature that the owner makes with the release key. The updater verifies it. |

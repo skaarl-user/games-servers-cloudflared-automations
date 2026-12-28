@@ -58,7 +58,7 @@ Session 3 makes `crates/gsm-core/src/lib.rs` with one line for each planned modu
 **Do not start Session 5 before the isolation tests of [ADR 0011](../adr/0011-game-server-isolation.md) pass on Windows and on Linux.**
 
 - On Linux, the tests operate in the container.
-- On Windows, the tests operate in `rc.yml`, and then on the computer of the owner through the small `.msi`.
+- On Windows, the tests operate in [Windows Sandbox](../setup/isolation-tests.md#windows-sandbox) on the computer of the owner, and then in `rc.yml`.
 - Use the real Java 25 and the real Terraria server. The owner accepts the Minecraft agreement before the test with the Minecraft server.
 - If a test fails on Windows, stop, and tell the owner the cause and the options.
 

@@ -93,6 +93,7 @@ A second build on a different computer would show this, if the two builds give e
 |---|---|---|---|
 | A hacked game server reads the files of the user | Hostile player | Isolation from the first build, without a setting to disable it. A check before each start ([0011](../adr/0011-game-server-isolation.md)). | A defect in the operating system |
 | A hacked game server uses a different program or the daemon as its tool | Hostile player | No access to other programs, sockets, and `localhost`. The daemon does not follow links in the server directory. | A defect in the daemon |
+| A hacked game server sends private data of the user to its players | Hostile player | No access to the files. An environment without data of the user, and a neutral computer name. | On Windows, it can ask for the name of the computer and of the user |
 | A hacked game server attacks the local network | Hostile player | No network for Terraria. Only outgoing `https` connections for Minecraft. | Minecraft can possibly connect to other devices. See [0011](../adr/0011-game-server-isolation.md#remaining-risks). |
 | A hacked game server destroys the world | Hostile player | The backups are outside the isolation | The changes since the last backup |
 | A stranger joins the server | Hostile player | Allowlist or a strong random password. The server listens only on this computer by default. | A player gives the password to a stranger |
@@ -151,7 +152,7 @@ A stable release needs a check against the applicable ASVS chapters. Record each
 
 - An unsigned `.msi` and an unsigned helper with Smart App Control.
 - The restoration of the old version by Windows Installer after a failure.
-- All parts of the isolation on Windows. The tests must pass before we write the code for the games.
+- All parts of the isolation on Windows. The [tests](../setup/isolation-tests.md) exist, and they must pass before we write the code for the games.
 - The time to save a world when Windows stops.
 - A Quick Tunnel for TCP.
 - The Minecraft server in the isolation on Linux.

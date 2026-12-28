@@ -74,7 +74,8 @@ On Linux, `pacman` does the updates. The software shows firewall instructions, a
 - A defect in the GUI cannot stop a game server or get administrator rights.
 - The game server is not a program with the rights of the user. It operates in isolation.
 - The user sees a Windows approval window for each update. Without an Authenticode signature, the publisher is "unknown".
-- If the daemon fails on Windows, Windows also stops the game servers. A server without a daemon would be open and without control.
+- If the daemon fails on Windows, the launcher stops its game server and lets it save the world. Then the launcher ends.
+  When the launcher ends, Windows stops all programs of this server. A server without a daemon would be open and without control.
 - If the daemon fails on Linux, `systemd` sends a normal stop signal to the game servers.
 - Headless use is feasible on the two systems. On Windows, it needs a signed-in user.
 - We must test the time that Windows gives to save a world at shutdown.
