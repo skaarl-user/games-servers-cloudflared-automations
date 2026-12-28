@@ -1,0 +1,110 @@
+<#
+.SYNOPSIS
+Tests the .msi in Windows Sandbox, with Smart App Control on and off.
+
+.DESCRIPTION
+The script operates only in Windows Sandbox. On all other computers, it stops before it changes anything.
+Windows Sandbox deletes all changes when it closes. The steps are in docs/setup/sandbox-test.md.
+
+The script uses Windows PowerShell 5.1, because Windows Sandbox does not contain a newer version.
+It uses only commands and basic types, because Smart App Control can limit PowerShell.
+#>
+[CmdletBinding()]
+param()
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+# Only Windows Sandbox uses this account. On other computers, Windows keeps this account disabled.
+# The .wsb file always maps the kit to this directory.
+if ((whoami.exe) -notlike '*\WDAGUtilityAccount' -or $PSScriptRoot -ne 'C:\kit') {
+  throw 'This script operates only in Windows Sandbox. It changed nothing.'
+}
+
+$directory = "$env:ProgramFiles\gsm"
+$program = "$directory\gsm.exe"
+$shortcut = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\gsm early test.lnk"
+
+# CiTool shows the policy that Windows applies. The registry shows only the policy that somebody requested.
+function Get-ControlState {
+  $list = '' | CiTool.exe --list-policies -json | Out-String | ConvertFrom-Json
+  $names = @($list.Policies | Where-Object { $_.IsEnforced } | ForEach-Object { $_.FriendlyName })
+  if ($names -contains 'VerifiedAndReputableDesktop') { 'On' }
+  elseif ($names -contains 'VerifiedAndReputableDesktopEvaluation') { 'Evaluation' }
+  else { 'Off' }
+}
+
+function Set-ControlState([string] $State) {
+  $value = @{ Off = 0; On = 1 }[$State]
+  Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' VerifiedAndReputablePolicyState $value -Type DWord
+  '' | CiTool.exe --refresh -json | Out-Null
+  $actual = Get-ControlState
+  # Evaluation does not block a program. Thus, it is sufficient for the tests that need the state Off.
+  if ($actual -ne $State -and ($State, $actual) -contains 'On') { throw "the state did not change to $State" }
+}
+
+# Windows Installer gives 1625 when a policy of Windows forbids the installation.
+function Invoke-Installer([string] $Action) {
+  $process = Start-Process -Wait -PassThru msiexec.exe -ArgumentList $Action, "`"$msi`"", '/qn', '/norestart'
+  switch ($process.ExitCode) {
+    0 { 'OK' }
+    1625 { 'BLOCKED (code 1625)' }
+    default { "FAILED (code $_)" }
+  }
+}
+
+# Windows gives one of these codes when Smart App Control or a different application control policy forbids a program:
+# 4551 is the general code. The other codes give the cause, for example 4559 when the cloud service is not available.
+$blockCodes = 4551, 4556, 4557, 4558, 4559, 4580, 4581, 4582
+function Invoke-Program {
+  if (-not (Test-Path $program)) { return 'NOT KNOWN (gsm is not installed)' }
+  try { $version = & $program --version } catch {
+    $cause = $_.Exception
+    while ($cause.InnerException) { $cause = $cause.InnerException }
+    $code = $cause.PSObject.Properties['NativeErrorCode']
+    if ($code -and $blockCodes -contains $code.Value) { return "BLOCKED (code $($code.Value))" }
+    return "FAILED ($($cause.Message))"
+  }
+  if ($LASTEXITCODE -eq 0 -and $version -match '^gsm \d') { "OK ($version)" } else { "FAILED (code $LASTEXITCODE)" }
+}
+
+function Remove-Product {
+  $result = Invoke-Installer '/x'
+  if ($result -eq 'OK' -and ((Test-Path $directory) -or (Test-Path $shortcut))) { 'FAILED (some files are still there)' }
+  else { $result }
+}
+
+# A test without a result must not look like a correct test. Each line shows the actual state of Smart App Control.
+function Show-Result([string] $Name, [string] $State, [scriptblock] $Test) {
+  try {
+    Set-ControlState $State
+    $result = & $Test
+  } catch { $result = "NOT KNOWN ($($_.Exception.Message))" }
+  Write-Output ($format -f $Name, (Get-ControlState), $result)
+}
+
+$packages = @(Get-ChildItem C:\kit -Filter *.msi)
+if ($packages.Count -ne 1) { throw "The kit must contain one .msi. It contains $($packages.Count)." }
+$msi = "$env:TEMP\$($packages[0].Name)"
+Copy-Item $packages[0].FullName $msi
+# A browser adds this mark to a downloaded file. Thus, the test is the same as for the user.
+Set-Content $msi -Stream Zone.Identifier -Value '[ZoneTransfer]', 'ZoneId=3'
+
+$network = if (@(Get-NetAdapter | Where-Object { $_.Status -eq 'Up' }).Count -gt 0) { 'On' } else { 'Off' }
+Write-Output 'The test can continue for some minutes. Wait for the line "END OF THE TEST".', ''
+Write-Output "File:     $($packages[0].Name)"
+Write-Output "SHA-256:  $((Get-FileHash -Algorithm SHA256 $msi).Hash)"
+Write-Output "Windows:  $((Get-CimInstance Win32_OperatingSystem).Version)"
+Write-Output "Network:  $network"
+Write-Output "Smart App Control at the start: $(Get-ControlState)", ''
+
+$format = '{0,-14} {1,-18} {2}'
+Write-Output ($format -f 'Test', 'Smart App Control', 'Result')
+Show-Result 'Installation' On { Invoke-Installer '/i' }
+# The subsequent tests start without the product.
+if (Test-Path $directory) { Show-Result 'Removal' On { Remove-Product } }
+Show-Result 'Installation' Off { Invoke-Installer '/i' }
+Show-Result 'Start of gsm' Off { Invoke-Program }
+Show-Result 'Start of gsm' On { Invoke-Program }
+Show-Result 'Removal' Off { Remove-Product }
+Write-Output '', 'END OF THE TEST'
