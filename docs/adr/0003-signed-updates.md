@@ -1,6 +1,6 @@
 # 0003: Signed updates
 
-- Status: Proposed
+- Status: Accepted by the owner on 2026-12-28
 - Date: 2026-12-28
 
 ## Context

@@ -1,6 +1,6 @@
 # Module design
 
-Status: proposed on 2026-12-28. The owner must approve it before product code starts.
+Status: approved by the owner on 2026-12-28.
 The reasons are in the [ADRs](../adr/README.md). The threats are in the [threat model](../security/threat-model.md).
 
 `gsm` is a working name for the product.

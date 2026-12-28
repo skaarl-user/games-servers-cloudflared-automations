@@ -1,6 +1,6 @@
 # 0001: Process model and privileged component
 
-- Status: Proposed
+- Status: Accepted by the owner on 2026-12-28
 - Date: 2026-12-28
 
 ## Context

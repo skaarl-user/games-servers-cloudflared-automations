@@ -1,6 +1,6 @@
 # 0010: `unsafe` code and the separation of programs
 
-- Status: Proposed
+- Status: Accepted by the owner on 2026-12-28
 - Date: 2026-12-28
 
 ## Context

@@ -1,6 +1,6 @@
 # Implementation plan
 
-Status: proposed on 2026-12-28. The owner must approve it before Session 3 starts.
+Status: approved by the owner on 2026-12-28.
 This plan divides the [module design](README.md) into sessions and threads.
 
 ## Rules for the plan
@@ -41,7 +41,7 @@ One thread, because all other work depends on it.
 
 The small `.msi` is an early test. It shows if Smart App Control blocks our files on the computer of the user.
 If it does, the owner can decide about a certificate before we build the full product.
-This test is an exception to the order "core first". The owner must approve it.
+This test is an exception to the order "core first". The owner approved it on 2026-12-28.
 
 ## Session 4: base crates
 
@@ -111,8 +111,6 @@ The small `.msi` from Session 3 does not contain the updater. The user removes i
 
 | Decision | Before |
 |---|---|
-| Approval of the eleven ADRs and the threat model | Session 3 |
-| The early `.msi` test | Session 3 |
 | The fee agreement of WiX Toolset 7 | Session 3 |
 | The product name | Session 7. The name is in the paths, the installer, and the package. |
 | The new branch `updates` | Session 8 |

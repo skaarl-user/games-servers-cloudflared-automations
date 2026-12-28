@@ -1,6 +1,6 @@
 # Threat model
 
-Status: proposed on 2026-12-28. The owner must approve it before product code starts.
+Status: approved by the owner on 2026-12-28.
 The decisions are in the [ADRs](../adr/README.md). This document shows which threat each decision controls.
 
 ## What we protect
