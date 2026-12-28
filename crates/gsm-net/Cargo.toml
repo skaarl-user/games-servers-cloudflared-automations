@@ -1,0 +1,30 @@
+[package]
+name = "gsm-net"
+description = "The network client of the game server manager: HTTPS requests, the Quad9 resolver, and verified downloads"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+aws-lc-rs.workspace = true
+bytes.workspace = true
+gsm-core.workspace = true
+hickory-proto.workspace = true
+reqwest.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+# The test server. All crates other than `rcgen` are also dependencies of `reqwest`.
+[dev-dependencies]
+h2 = "0.4.21"
+http = "1.6.0"
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws-lc-rs"] }
+
+[lints]
+workspace = true
