@@ -38,8 +38,8 @@ function Invoke-Installer([string] $Action, [string] $Msi) {
 }
 
 function Get-InstalledProduct {
-  @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' |
-      Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'gsm (early test)' })
+  Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' |
+    Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'gsm (early test)' }
 }
 
 # The version in the file name.
@@ -52,7 +52,7 @@ Assert (-not (Test-Path $directory)) 'gsm is not installed before the test'
 Invoke-Installer '/i' $msi.FullName
 
 # The version in the .msi and in the program.
-$product = Get-InstalledProduct
+$product = @(Get-InstalledProduct)
 Assert ($product.Count -eq 1) 'Windows shows one installed product'
 $numbers = $Version -replace '-rc$', ''
 Assert ($product[0].DisplayVersion -eq $numbers) "the .msi has the version $numbers"
@@ -76,4 +76,4 @@ Assert ([Text.Encoding]::ASCII.GetString($bytes) -notmatch 'VCRUNTIME\d') 'the p
 Invoke-Installer '/x' $msi.FullName
 Assert (-not (Test-Path $directory)) 'the removal deletes the directory'
 Assert (-not (Test-Path $shortcut)) 'the removal deletes the shortcut'
-Assert ((Get-InstalledProduct).Count -eq 0) 'Windows shows no installed product after the removal'
+Assert (@(Get-InstalledProduct).Count -eq 0) 'Windows shows no installed product after the removal'
