@@ -4,6 +4,7 @@ This page is the index of the documentation. Add a line here when you add a docu
 
 | Document | Contents |
 |---|---|
+| [`product-decisions.md`](product-decisions.md) | The decisions of the owner about games, systems, downloads, GUI, and license |
 | [`glossary.md`](glossary.md) | The approved terms and their meanings |
 | [`setup/github-settings.md`](setup/github-settings.md) | The GitHub settings that the owner must apply |
 | [`adr/`](adr/README.md) | The architecture decision records (ADRs) and their template |

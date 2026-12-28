@@ -13,6 +13,8 @@ Build a production-grade game server manager in Rust, with a GUI.
 - The primary product hosts and manages game servers.
 - The secondary product is a set of optional network add-ons.
 
+The scope of the first release is in `docs/product-decisions.md`. Read it before you design or build a feature.
+
 ## Project phase
 
 - There is one developer and one user. The user is not a coder.
@@ -272,7 +274,7 @@ Do not use workarounds, temporary hacks, or "quick wins". This includes:
 - Disabled checks, ignored errors, hidden failures, and weakened tests.
 - Stubs or placeholder code that you report as complete.
 - Secrets in code, logs, or commits.
-- `unsafe` code without a written safety reason and a test.
+- `unsafe` code without a written safety reason, a test, and measures that contain the possible damage.
 
 If the correct solution is blocked, stop that task. Tell the owner the cause and the available options.
 

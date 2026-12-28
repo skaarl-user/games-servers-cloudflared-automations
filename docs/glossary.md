@@ -9,7 +9,9 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Core | The Rust library that manages game servers. It does not depend on the GUI. |
 | DMZ | A router function that sends all unassigned incoming traffic to one computer. |
 | Draft release | A GitHub release that the owner did not publish. |
+| FOSS | Free and open-source software. All persons can use, change, and redistribute it. |
 | Game server | A program that hosts one game for its players. |
+| Headless use | Operation through the command-line interface, without the GUI. |
 | Immutable release | A published GitHub release whose files and tag cannot change. |
 | Manifest | The signed file that lists the files, hashes, and version of a release. |
 | Override file | A configuration file that replaces only the values that it contains. |

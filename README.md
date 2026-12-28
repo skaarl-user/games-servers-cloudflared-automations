@@ -12,6 +12,13 @@ This software hosts and manages game servers. It is written in Rust and has a GU
 - Supply a command-line interface for computers without a screen.
 - Update itself, and accept only updates that the owner signed.
 
+## First release
+
+- Games: Minecraft Java Edition and Terraria (Steam version).
+- Operating systems: Windows 11 and Arch Linux.
+
+The [product decisions](docs/product-decisions.md) give the full scope and the later stages.
+
 ## Network add-ons
 
 The add-ons are optional. The user selects them during installation.
@@ -29,6 +36,7 @@ An add-on cannot carry the traffic of all games. The software will tell the user
 ## Documentation
 
 - [Documentation index](docs/README.md)
+- [Product decisions](docs/product-decisions.md)
 - [Glossary](docs/glossary.md)
 - [Changelog](CHANGELOG.md)
 - [Permanent rules for Claude threads](CLAUDE.md)
@@ -40,3 +48,11 @@ An add-on cannot carry the traffic of all games. The software will tell the user
 | `main` | The default branch. Stable releases come from this branch. |
 | `develop` | The integration branch. Release candidates come from this branch. |
 | `claude/<thread-summarized-name>` | The branch for one thread |
+
+## License and disclaimer
+
+The proposed license is `MIT OR Apache-2.0`. The owner did not confirm it at this time.
+The texts are [`LICENSE-MIT`](LICENSE-MIT) and [`LICENSE-APACHE`](LICENSE-APACHE).
+
+This software has no guarantee of any kind. You use it at your own risk.
+Read the [disclaimer](DISCLAIMER.md) before you use this software.
