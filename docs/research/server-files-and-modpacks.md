@@ -131,7 +131,7 @@ The owner proposed this method. An existing server tool uses it: each user makes
 - Authors can block downloads by other software. The browser method is then still necessary.
 - Keep the key in a private file, outside the isolation. Send it only to the CurseForge hosts, and not after a redirect to a different host.
 
-Recommendation: use the browser method as the default, and the key as an option. Nobody tested this method.
+The owner decided on 2026-12-28: the browser method is the default, and the key is an option. Nobody tested the key method.
 
 ### The browser method
 
