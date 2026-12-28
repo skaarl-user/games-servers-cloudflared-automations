@@ -15,4 +15,15 @@ Do not change the decision in an accepted record. Write a new record that replac
 
 ## Records
 
-There are no records at this time.
+| Record | Decision | Status |
+|---|---|---|
+| [0001](0001-process-model.md) | A daemon owns the servers. A helper gets administrator rights for one task only. | Proposed |
+| [0002](0002-gui-framework.md) | The GUI uses `iced` with its software renderer | Proposed |
+| [0003](0003-signed-updates.md) | Updates use TUF with the `tough` crate and the release keys | Proposed |
+| [0004](0004-windows-installation.md) | One `.msi` does the installation, the update, and the rollback | Proposed |
+| [0005](0005-arch-linux-packages.md) | On Arch Linux, only `pacman` replaces the program files | Proposed |
+| [0006](0006-game-servers-as-data.md) | One data file describes each game | Proposed |
+| [0007](0007-network-add-ons.md) | The add-ons are modules with a data record | Proposed |
+| [0008](0008-configuration-layers.md) | TOML files in three layers | Proposed |
+| [0009](0009-http-and-dns.md) | One HTTP client, with a small resolver for Quad9 | Proposed |
+| [0010](0010-containment-and-unsafe-code.md) | Landlock on Linux, a job object on Windows, and one crate for `unsafe` code | Proposed |

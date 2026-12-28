@@ -1,0 +1,53 @@
+# 0009: HTTP and private DNS
+
+- Status: Proposed
+- Date: 2026-12-28
+
+## Context
+
+- All requests of our software use Quad9 DNS over HTTPS by default. The user can disable it.
+- The software must not change to a different resolver silently.
+- Quad9 stopped DNS over HTTPS with HTTP/1.1 on 2025-12-15. A client must use HTTP/2 [1].
+
+## Options
+
+| Option | Advantages | Disadvantages |
+|---|---|---|
+| `ureq` | Small, without `unsafe` code | HTTP/1.1 only, so it cannot use Quad9 |
+| `reqwest` with the full `hickory-resolver` | Ready to use | 110 crates on Windows. It has more functions than we need. |
+| `reqwest` with a small resolver of our own, and `hickory-proto` for the DNS messages | 91 crates. The behavior is easy to examine. | We write approximately 100 lines |
+
+## Decision
+
+Use `reqwest` with `rustls` and HTTP/2. Supply a small resolver that sends each query to Quad9.
+
+- One HTTP client in `gsm-net` makes all requests. Clippy forbids the direct use of `reqwest` in other crates.
+- The resolver connects to `9.9.9.9` or `149.112.112.112`. It verifies the certificate for `dns.quad9.net`.
+- If the two addresses do not answer, the request fails. The software tells the user and shows the setting.
+- If the user disables Quad9, the software uses the resolver of the operating system.
+- If Quad9 blocks a name, the software says that the name was blocked or does not exist.
+- Permit only HTTPS, also after a redirect. Set a time limit and a size limit for each request.
+- Do not use the proxy settings of the operating system. A proxy could resolve the names itself.
+- Do not send telemetry. The software sends no data about the user.
+
+### Hosts
+
+| Host | Purpose |
+|---|---|
+| `raw.githubusercontent.com` | Signed metadata |
+| `github.com` and its download hosts | Release files, and `cloudflared` |
+| Hosts of Mojang | Minecraft server |
+| `terraria.org` | Terraria server |
+| `api.adoptium.net` and its download hosts | Java |
+
+## Effects
+
+- Our test showed that all names go through our resolver, also `localhost`. A stopped resolver stops the request.
+- We did not test the connection to Quad9, because the cloud environment does not permit it.
+- Quad9 can see the names of the hosts, but not the contents.
+- This rule does not apply to other programs. The game servers, `cloudflared`, Tailscale, `winget`, and `pacman` use their own DNS settings.
+- A computer that needs a proxy for internet access cannot use the software in the first release.
+
+## Sources
+
+1. [End of HTTP/1.1, Quad9](https://quad9.net/news/blog/doh-http-1-1-retirement/)
