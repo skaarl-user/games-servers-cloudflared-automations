@@ -31,13 +31,14 @@
 
 ## Decision
 
-Use four programs on Windows and three on Linux:
+Use five programs on Windows and four on Linux:
 
 | Program | Rights | Task |
 |---|---|---|
 | `gsm-gui` | User | Shows the status and sends commands. It has no network code. |
 | `gsm` | User | Command-line interface with the same commands |
 | `gsmd` | User | The daemon. It owns the game servers, the add-ons, the downloads, and the update checks. |
+| `gsm-launcher` | Less than the user | Starts one game server in isolation, and carries its traffic ([ADR 0011](0011-game-server-isolation.md)) |
 | `gsm-helper` | Administrator, Windows only | Does one task, then stops |
 
 `gsm` is a working name. The owner selects the product name before the installer session.
@@ -71,6 +72,7 @@ On Linux, `pacman` does the updates. The software shows firewall instructions, a
 ## Effects
 
 - A defect in the GUI cannot stop a game server or get administrator rights.
+- The game server is not a program with the rights of the user. It operates in isolation.
 - The user sees a Windows approval window for each update. Without an Authenticode signature, the publisher is "unknown".
 - If the daemon fails on Windows, Windows also stops the game servers. A server without a daemon would be open and without control.
 - If the daemon fails on Linux, `systemd` sends a normal stop signal to the game servers.

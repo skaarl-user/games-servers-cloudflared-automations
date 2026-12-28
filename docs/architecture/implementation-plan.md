@@ -16,7 +16,7 @@ This plan divides the [module design](README.md) into sessions and threads.
 | Session | Threads | Result |
 |---|---|---|
 | 3 | Foundation | Workspace, checks, container, workflows, and a small test `.msi` |
-| 4 | Core logic, operating system edge, network | The three base crates |
+| 4 | Core logic, isolation, network | The base crates, and the proof that the isolation operates on the two systems |
 | 5 | Games, dependencies | The software can install the two game servers |
 | 6 | Daemon and command line | The first full use, without a GUI |
 | 7 | GUI, Cloudflared | The product for a user who is not a coder |
@@ -48,18 +48,23 @@ This test is an exception to the order "core first". The owner must approve it.
 | Thread | Files | Contents |
 |---|---|---|
 | Core logic | `crates/gsm-core/src/` without `config/` | Game definition format, server states, add-on comparison, and message types |
-| Operating system edge | `crates/gsm-os/` | Processes, Landlock launcher, job object, private files, and the local protocol |
+| Isolation | `crates/gsm-os/`, `crates/gsm-launcher/` | AppContainer, `bubblewrap`, Landlock, job object, relay, isolation tests, private files, and the local protocol |
 | Network | `crates/gsm-net/` | HTTP client, Quad9 resolver, and verified downloads |
 
 Session 3 makes `crates/gsm-core/src/lib.rs` with one line for each planned module. Thus, only the core logic thread changes it later.
-The operating system thread also tests Java in AppContainer. This test needs a Windows computer.
+**Do not start Session 5 before the isolation tests of [ADR 0011](../adr/0011-game-server-isolation.md) pass on Windows and on Linux.**
+
+- On Linux, the tests operate in the container.
+- On Windows, the tests operate in `rc.yml`, and then on the computer of the owner through the small `.msi`.
+- Use the real Java 25 and the real Terraria server. The owner accepts the Minecraft agreement before the test with the Minecraft server.
+- If a test fails on Windows, stop, and tell the owner the cause and the options.
 
 ## Session 5: games and dependencies
 
 | Thread | Files | Contents |
 |---|---|---|
-| Games | `crates/gsm-games/` | The definitions of Minecraft and Terraria, their sources, and the backups |
-| Dependencies | `crates/gsm-deps/` | The methods for Java, `cloudflared`, and Tailscale |
+| Games | `crates/gsm-games/` | The definitions of Minecraft and Terraria, their sources, and the backups. The two games must pass the isolation tests. |
+| Dependencies | `crates/gsm-deps/` | The methods for Java, the XNA Framework, `cloudflared`, and Tailscale |
 
 ## Session 6: daemon and command line
 
@@ -97,7 +102,7 @@ The small `.msi` from Session 3 does not contain the updater. The user removes i
 
 - The owner sets up the second YubiKey, and moves the root role to it.
 - Complete the full pipeline in `release.yml`.
-- Decide about AppContainer from the test results.
+- Do the isolation tests again with the stable build, on the two systems.
 - Check the software against the applicable chapters of OWASP ASVS.
 - Write the user guide.
 - Test the lost-key procedure with test keys.
@@ -106,7 +111,7 @@ The small `.msi` from Session 3 does not contain the updater. The user removes i
 
 | Decision | Before |
 |---|---|
-| Approval of the ten ADRs and the threat model | Session 3 |
+| Approval of the eleven ADRs and the threat model | Session 3 |
 | The early `.msi` test | Session 3 |
 | The fee agreement of WiX Toolset 7 | Session 3 |
 | The product name | Session 7. The name is in the paths, the installer, and the package. |

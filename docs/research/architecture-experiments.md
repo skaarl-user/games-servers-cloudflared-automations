@@ -83,26 +83,46 @@ A second program sent the same messages to the real Quad9 service through the pr
 Thus, the software cannot easily see the difference between a blocked name and an unknown name.
 We did not test a direct connection to Quad9 without a proxy.
 
-## Containment on Linux
+## Isolation on Linux
 
-A launcher without `unsafe` code used `landlock` 0.4.8. Then it started a Java program. The kernel was version 6.18.
+A test program did the actions of a hacked game server. The kernel was version 6.18, with `bubblewrap` 0.9.0 and `landlock` 0.4.8.
 
-| Action of the Java program | Result |
-|---|---|
-| Write in its own directory | Permitted |
-| Open the game port | Permitted |
-| Read a file in the home directory | Refused |
-| Write in `/tmp` | Refused |
-| Open a different port | Refused |
+| Action | Landlock only | `bubblewrap`, no network | `bubblewrap` and Landlock, shared network |
+|---|---|---|---|
+| Read a private file of the user | Refused | Refused | Refused |
+| Ask a different program for this file, through a Unix socket | **Possible** | Refused | Refused |
+| Connect to an abstract Unix socket | Not tested | Not tested | Refused. Possible without Landlock. |
+| Connect to a service on `localhost` | **Possible** | Refused | Refused |
+| Open a second port | Refused | Not tested | Refused |
+| Connect to the permitted outgoing port | Not tested | Not tested | Permitted |
+| See the other programs | **Possible** | Refused | Refused |
+| Send UDP data to `localhost` | **Possible** | No effect, because the network is empty | **Possible** |
+| Write in its own directory | Permitted | Permitted | Permitted |
 
-The same launcher then started the real Terraria server 1.4.6.2 for Linux:
+Thus, Landlock alone is not sufficient. The Landlock test used no scope for abstract sockets and no limit for outgoing connections.
+
+### Real Terraria server without a network
+
+The real Terraria server 1.4.6.2 for Linux operated in `bubblewrap` without a network. A relay carried the traffic through a Unix socket.
 
 | Action | Result |
 |---|---|
-| Make a world, and open port 7777 on `127.0.0.1` | Successful after 20 seconds |
+| Send the first message of a player to the relay | The server answered after 5 seconds |
+| Connect directly to port 7777 of the computer | Refused |
 | Send `exit` to the console | The server saved the world and stopped with code 0 after 0.4 seconds |
 
+An earlier test started the same server and a Java 21 program with Landlock only. The two programs operated.
+
 We did not test the Minecraft server, because a person must accept its agreement first. We did not test Arch Linux.
+
+## Isolation on Windows
+
+Nobody tested our design on Windows. These facts come from other projects and from the documentation of Microsoft:
+
+- A project started Java in a more limited AppContainer on Windows 11 build 26300. Java needed the right `registryRead` [1].
+- A different project started the Minecraft client 26.3 in AppContainer. Java 24 and later needed corrections [2].
+- The cause: Java reads each parent folder of its files at the start, and AppContainer refuses this.
+- Local connections from outside do not enter an AppContainer [3]. Two programs with the same identity can connect to each other [4].
 
 ## Sources of the server files
 
@@ -127,3 +147,10 @@ We read the source code of two crates. We did not run them.
 
 - `interprocess` 2.4.11 can set an access list on a pipe. It refuses remote clients by default, and it can detect an existing pipe.
 - `win32job` 2.1.0 can limit the memory and stop all processes of a job.
+
+## Sources
+
+1. [Java in AppContainer, renkan](https://github.com/nabobery/renkan/pull/151). This is not vendor documentation.
+2. [Minecraft client in AppContainer, OneLauncherSandboxed](https://github.com/dxxxxy/OneLauncherSandboxed/pull/1). This is not vendor documentation.
+3. [Local connections of packaged apps, Microsoft](https://learn.microsoft.com/en-us/windows/uwp/communication/interprocess-communication)
+4. [Network access of AppContainer, Project Zero](https://projectzero.google/2021/08/understanding-network-access-windows-app.html)

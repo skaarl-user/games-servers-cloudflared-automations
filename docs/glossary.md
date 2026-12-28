@@ -8,7 +8,6 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | ADR | Architecture decision record. A document that gives one design decision and its reasons. |
 | Attestation (GitHub) | A signed statement from GitHub about the source code and the workflow of a file. |
 | Authenticode signature | A signature that tells Windows the publisher of a program. |
-| Containment | The limits that a program has, so that a defect causes less damage. |
 | Core | The Rust library that manages game servers. It does not depend on the GUI. |
 | Daemon | The program `gsmd`. It operates in the background and owns the game servers. |
 | Dependency | A program that an add-on or a game server needs, such as `cloudflared` or Java. |
@@ -21,7 +20,10 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Headless use | Operation through the command-line interface, without the GUI. |
 | Helper | The program `gsm-helper`. It does one task with administrator rights on Windows. |
 | Immutable release | A published GitHub release whose files and tag cannot change. |
+| Isolation | The limits that stop a game server from reaching the files, the programs, and the network of the user. |
+| Isolation test | A test that does the actions of an attacker in the isolation. Each action must fail. |
 | Last good version | The last installed version that passed all checks. |
+| Launcher | The program `gsm-launcher`. It operates in the isolation, starts one game server, and carries its traffic. |
 | Local protocol | The messages between the daemon and its clients on the same computer. |
 | Manifest | The signed list of the files, hashes, and version of a release. In TUF, it is the targets file with `releases.json`. |
 | Metadata | The four signed files of TUF: root, targets, snapshot, and timestamp. |

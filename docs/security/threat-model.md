@@ -44,7 +44,8 @@ flowchart LR
             daemon[gsmd]
             addon[Add-on program]
         end
-        subgraph limited [Limited rights]
+        subgraph limited [Isolation]
+            launcher[gsm-launcher]
             server[Game server]
         end
         subgraph admin [Administrator rights, Windows only]
@@ -54,14 +55,17 @@ flowchart LR
     gui -- local protocol --> daemon
     cli -- local protocol --> daemon
     daemon -- HTTPS --> internet
-    daemon -- console --> server
+    daemon -- private pipe --> launcher
+    launcher -- local TCP --> server
+    server -- console --> daemon
     daemon -- starts --> addon
     player -- game traffic --> addon
-    addon --> server
+    addon -- game traffic --> daemon
     daemon -- one task, after approval --> helper
 ```
 
 Each arrow that enters a different box is a trust boundary. The receiver must validate all data.
+We assume that a stranger controls the game server and all files in its directory.
 
 ## Threats and measures
 
@@ -87,7 +91,10 @@ A second build on a different computer would show this, if the two builds give e
 
 | Threat | Attacker | Measures | Remaining risk |
 |---|---|---|---|
-| A defect in the game server gives control | Hostile player | Landlock on Linux. No administrator rights. Fast game updates ([0010](../adr/0010-containment-and-unsafe-code.md)). | On Windows, the server can read the files of the user, until AppContainer operates |
+| A hacked game server reads the files of the user | Hostile player | Isolation from the first build, without a setting to disable it. A check before each start ([0011](../adr/0011-game-server-isolation.md)). | A defect in the operating system |
+| A hacked game server uses a different program or the daemon as its tool | Hostile player | No access to other programs, sockets, and `localhost`. The daemon does not follow links in the server directory. | A defect in the daemon |
+| A hacked game server attacks the local network | Hostile player | No network for Terraria. Only outgoing `https` connections for Minecraft. | Minecraft can possibly connect to other devices. See [0011](../adr/0011-game-server-isolation.md#remaining-risks). |
+| A hacked game server destroys the world | Hostile player | The backups are outside the isolation | The changes since the last backup |
 | A stranger joins the server | Hostile player | Allowlist or a strong random password. The server listens only on this computer by default. | A player gives the password to a stranger |
 | Harmful text in a log or a player name | Hostile player | Limit the length. Remove control characters. Show it only as text. | A defect in the text functions of the GUI |
 | Too much traffic or memory use | Hostile player | Memory limit. A limited log size. | A stranger can stop the server |
@@ -118,7 +125,7 @@ A second build on a different computer would show this, if the two builds give e
 | Threat | Attacker | Measures | Remaining risk |
 |---|---|---|---|
 | A harmful dependency | Supplier | Few crates, a lockfile, `cargo-deny`, `cargo-audit`, and the review of the owner | A new attack that nobody found yet |
-| A memory defect in `unsafe` code | Hostile player, supplier | One crate for `unsafe` code. Separate programs with few rights ([0010](../adr/0010-containment-and-unsafe-code.md)). | Defects in dependencies |
+| A memory defect in `unsafe` code | Hostile player, supplier | One crate for `unsafe` code. Separate programs with few rights ([0010](../adr/0010-unsafe-code.md)). | Defects in dependencies |
 | A secret in the repository | All | No secret is necessary for the build. The keys stay in the YubiKeys. | None that we know |
 | Hostile changes from Claude | Supplier | Pull requests, and the review of the owner for security changes | A review can miss a defect |
 
@@ -143,7 +150,7 @@ A stable release needs a check against the applicable ASVS chapters. Record each
 
 - An unsigned `.msi` and an unsigned helper with Smart App Control.
 - The restoration of the old version by Windows Installer after a failure.
-- Java in AppContainer.
+- All parts of the isolation on Windows. The tests must pass before we write the code for the games.
 - The time to save a world when Windows stops.
 - A Quick Tunnel for TCP.
-- The Minecraft server with Landlock.
+- The Minecraft server in the isolation on Linux.

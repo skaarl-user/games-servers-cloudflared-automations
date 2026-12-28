@@ -27,6 +27,7 @@
 - Then it shows the command `sudo pacman -U <file>`. It does not start this command itself.
 - The Linux build does not contain the installation part of the updater.
 - At each start, the software verifies its program files, the same as on Windows.
+- The package needs `bubblewrap` for the isolation of the game servers ([ADR 0011](0011-game-server-isolation.md)).
 - The package lists `cloudflared`, `tailscale`, and `jre25-openjdk-headless` as optional dependencies.
 - `pacman` cannot ask questions during an installation. Thus, the software asks for the add-ons at the first start.
 

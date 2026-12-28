@@ -23,6 +23,7 @@ flowchart TD
     daemon[gsmd] --> games & addons & update & deps
     helper[gsm-helper] --> update
     helper --> os
+    launcher[gsm-launcher] --> os
     games[gsm-games] --> net & os
     addons[gsm-addons] --> net & os
     deps[gsm-deps] --> net & os
@@ -35,15 +36,16 @@ flowchart TD
 | Crate | Type | Task | Main dependencies |
 |---|---|---|---|
 | `gsm-core` | Library, pure | Configuration, game definitions, server states, add-on comparison, versions, and message types | `serde`, `toml` |
-| `gsm-os` | Library | Processes, containment, private files, directories, and the local protocol. The only crate with `unsafe` code. | `interprocess`, `landlock`, `win32job` |
+| `gsm-os` | Library | Processes, isolation, private files, directories, and the local protocol. The only crate with `unsafe` code. | `interprocess`, `landlock`, `win32job` |
 | `gsm-net` | Library | The HTTP client, the Quad9 resolver, and verified downloads | `reqwest`, `hickory-proto` |
 | `gsm-update` | Library | TUF, the selection of an update, and the check of installed files. It has no network code. | `tough` |
-| `gsm-deps` | Library | Finds and starts the installation methods for Java and the add-on programs | None |
+| `gsm-deps` | Library | Finds and starts the installation methods for Java, the XNA Framework, and the add-on programs | None |
 | `gsm-games` | Library | The game definitions, the sources of the server files, and the backups | `zip` |
 | `gsm-addons` | Library | The five add-ons | `igd-next` |
 | `gsmd` | Program | Connects the libraries and owns the game servers | `tokio` |
 | `gsm-cli` | Program `gsm` | The command-line interface | `clap` |
 | `gsm-gui` | Program | The GUI | `iced` |
+| `gsm-launcher` | Program | Checks the isolation, starts one game server, and carries its traffic | None |
 | `gsm-helper` | Program, Windows only | The four tasks with administrator rights | None |
 
 Make a crate only when a thread writes its first function. Do not make empty crates.
@@ -100,6 +102,7 @@ To remove a server with its worlds, the client must send the name of the server 
 | Protected update files | `%ProgramData%\<product>\staging` and `trust` | Not used |
 | User configuration | `%APPDATA%\<product>\config` | `$XDG_CONFIG_HOME/<product>` |
 | Game servers and worlds | `%LOCALAPPDATA%\<product>\servers` | `$XDG_DATA_HOME/<product>/servers` |
+| Backups of the worlds | `%LOCALAPPDATA%\<product>\backups` | `$XDG_DATA_HOME/<product>/backups` |
 | Private files, metadata, and logs | `%LOCALAPPDATA%\<product>\state` | `$XDG_STATE_HOME/<product>` |
 
 ## Example: start a server with Cloudflared
@@ -107,10 +110,11 @@ To remove a server with its worlds, the client must send the name of the server 
 1. The GUI sends `start` to the daemon.
 2. The core compares the ports of the game with the add-on. If the add-on cannot carry the traffic, the daemon refuses.
 3. The daemon writes the server files from the game definition and the configuration.
-4. The daemon starts the game server with containment. The server listens on `127.0.0.1`.
-5. When the port is open, the daemon starts `cloudflared`.
-6. The daemon sends the address and the player steps to the GUI.
-7. When the user stops the server, the daemon stops the add-on first. Then it sends the stop command to the server.
+4. The daemon starts `gsm-launcher` in isolation. The launcher checks that it cannot read the files of the user.
+5. The launcher starts the game server. The daemon opens the port `127.0.0.1` and sends its traffic to the launcher.
+6. When the server is ready, the daemon starts `cloudflared`.
+7. The daemon sends the address and the player steps to the GUI.
+8. When the user stops the server, the daemon stops the add-on first. Then it sends the stop command to the server.
 
 ## Headless use
 
@@ -132,7 +136,8 @@ To remove a server with its worlds, the client must send the name of the server 
 |---|---|---|
 | Core | All states, all configuration rules, and each game definition | Cloud environment |
 | Update | All attacks in the [experiments](../research/architecture-experiments.md#signed-updates), with test keys | Cloud environment |
-| Linux edges | Processes, Landlock, the local protocol, and the daemon with a small test server | Container |
+| Isolation | All attacks of [ADR 0011](../adr/0011-game-server-isolation.md#isolation-tests), with a test program and the real game servers | Container for Linux. `rc.yml` and `release.yml` for Windows. |
+| Linux edges | Processes, the local protocol, and the daemon with a small test server | Container |
 | Windows edges | Pipes, job objects, helper, installation, update, and rollback | `release.yml` |
 | GUI | The update function and the view function, without a window | Cloud environment |
 

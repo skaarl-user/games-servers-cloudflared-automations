@@ -40,6 +40,7 @@ Put all add-ons in the crate `gsm-addons`. Each add-on has a data record and a s
 
 Each add-on supplies: `check`, `start`, `status`, `stop`, and `player_steps`.
 
+- The add-on connects to the port of the daemon, not to the game server ([ADR 0011](0011-game-server-isolation.md)).
 - The add-on starts after the server listens on its port. The add-on stops before the server stops.
 - The daemon removes the UPnP mappings when the server stops. Each mapping also has a limited lease time.
 - At its start, the daemon removes mappings that stayed after a failure.
@@ -57,7 +58,7 @@ Each add-on supplies: `check`, `start`, `status`, `stop`, and `player_steps`.
 
 ### Dependencies
 
-The crate `gsm-deps` finds the installation methods for `cloudflared`, Tailscale, and Java.
+The crate `gsm-deps` finds the installation methods for `cloudflared`, Tailscale, Java, and the XNA Framework.
 
 - Each method is a data record: source, publisher, version, administrator requirement, and update method.
 - On Windows 11, recommend `winget`. On Arch Linux, show the `pacman` command, and do not start it.

@@ -8,4 +8,4 @@ Each document gives its sources and the items that nobody confirmed.
 | [`network-add-ons.md`](network-add-ons.md) | Work on the add-ons, the player steps, or the Terraria server |
 | [`dependency-installation.md`](dependency-installation.md) | Work on the installation of `cloudflared` or Tailscale |
 | [`windows-trust.md`](windows-trust.md) | Work on the installer, the updater, or the privileged component |
-| [`architecture-experiments.md`](architecture-experiments.md) | Work on the updater, the GUI, the DNS resolver, or the containment |
+| [`architecture-experiments.md`](architecture-experiments.md) | Work on the updater, the GUI, the DNS resolver, or the isolation |

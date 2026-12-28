@@ -26,4 +26,5 @@ Do not change the decision in an accepted record. Write a new record that replac
 | [0007](0007-network-add-ons.md) | The add-ons are modules with a data record | Proposed |
 | [0008](0008-configuration-layers.md) | TOML files in three layers | Proposed |
 | [0009](0009-http-and-dns.md) | One HTTP client, with a small resolver for Quad9 | Proposed |
-| [0010](0010-containment-and-unsafe-code.md) | Landlock on Linux, a job object on Windows, and one crate for `unsafe` code | Proposed |
+| [0010](0010-unsafe-code.md) | One crate for `unsafe` code, and separate programs with few rights | Proposed |
+| [0011](0011-game-server-isolation.md) | Each game server operates in isolation from the first build: AppContainer on Windows, `bubblewrap` and Landlock on Linux | Proposed |
