@@ -1,0 +1,257 @@
+use serde::{Deserialize, Serialize};
+use toml::Value;
+
+use crate::{
+    addon::{AccessMethod, Comparison},
+    config::{GameId, ServerName},
+    dependency::{Dependency, InstallationMethod},
+    game::{AccessControl, Agreement, GameDefinition, Port},
+    server::Status,
+    text::{LogLine, Secret},
+};
+
+/// The maximum number of lines in [`Reply::Log`]. The longest lines then fit into one message.
+pub const MAX_LOG_LINES: usize = 200;
+
+/// One message from the daemon.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub enum DaemonMessage {
+    /// The answer to a request.
+    Reply {
+        /// The number of the request.
+        id: u32,
+        /// The answer.
+        reply: Reply,
+    },
+    /// The daemon refused a request, or the request failed.
+    Refusal {
+        /// The number of the request.
+        id: u32,
+        /// The cause, and what the user can do.
+        message: String,
+    },
+    /// Something changed.
+    Event(Event),
+}
+
+/// The answer to a request.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub enum Reply {
+    /// The daemon accepted the command. An [`Event`] shows the result of longer work.
+    Accepted,
+    /// The games that the software supports on this computer.
+    Games(Vec<GameSummary>),
+    /// The game servers.
+    Servers(Vec<ServerSummary>),
+    /// The newest lines of a log, with a maximum of [`MAX_LOG_LINES`]. The newest line is the last.
+    Log(Vec<LogLine>),
+    /// The password that the players need.
+    Password(#[serde(serialize_with = "Secret::serialize_exposed")] Secret),
+    /// All settings.
+    Config(Vec<ConfigEntry>),
+    /// The access methods of the selected add-ons.
+    AddOns {
+        /// The methods that the user can start. The list is empty in "Server Manager only" mode.
+        methods: Vec<AccessMethod>,
+        /// The methods that are in use.
+        active: Vec<ActiveAddOn>,
+    },
+    /// The comparison of a game with the access methods of the selected add-ons.
+    Comparisons(Vec<Comparison>),
+    /// The steps for each player.
+    PlayerSteps(PlayerSteps),
+    /// The installation methods on this computer.
+    InstallationMethods(Vec<InstallationMethod>),
+    /// The status of the software updates.
+    Update(UpdateStatus),
+}
+
+/// A change that the daemon sends to all clients.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub enum Event {
+    /// A server is new, or its data changed.
+    ServerChanged(ServerSummary),
+    /// A server does not exist now.
+    ServerRemoved {
+        /// The name of the server.
+        server: ServerName,
+    },
+    /// The work for a server failed. The state of the server does not show this problem.
+    ServerProblem {
+        /// The server.
+        server: ServerName,
+        /// The cause, and what the user can do.
+        message: String,
+    },
+    /// The progress of an installation, a backup, or an update of a server.
+    Progress {
+        /// The server.
+        server: ServerName,
+        /// The number of bytes that are complete.
+        done: u64,
+        /// The full number of bytes, if the daemon knows it.
+        total: Option<u64>,
+    },
+    /// A new line in the log of a server.
+    LogLine {
+        /// The server.
+        server: ServerName,
+        /// The line.
+        line: LogLine,
+    },
+    /// The state of an access method changed.
+    AddOnChanged(ActiveAddOn),
+    /// The installation of a dependency ended.
+    InstallationEnded {
+        /// The dependency.
+        dependency: Dependency,
+        /// The cause of a failure. `None` after a correct installation.
+        problem: Option<String>,
+    },
+    /// The status of the software updates changed.
+    UpdateChanged(UpdateStatus),
+}
+
+/// The data of a game that a client needs to make a server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GameSummary {
+    /// The identifier for the configuration.
+    pub id: GameId,
+    /// The name that the user sees.
+    pub name: String,
+    /// The method that keeps strangers out of the server.
+    pub access: AccessControl,
+    /// The agreement that the user must accept.
+    pub agreement: Option<Agreement>,
+    /// The ports for the players.
+    pub ports: Vec<Port>,
+}
+
+impl From<&GameDefinition> for GameSummary {
+    fn from(game: &GameDefinition) -> Self {
+        Self {
+            id: game.id.clone(),
+            name: game.name.clone(),
+            access: game.access,
+            agreement: game.agreement.clone(),
+            ports: game.ports.clone(),
+        }
+    }
+}
+
+/// The data of one game server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ServerSummary {
+    /// The name of the server.
+    pub server: ServerName,
+    /// The game.
+    pub game: GameId,
+    /// The version of the installed server files, if the source gives it.
+    pub version: Option<String>,
+    /// The state.
+    pub status: Status,
+}
+
+/// One value of the final configuration.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConfigEntry {
+    /// The full name of the value.
+    pub key: String,
+    /// The value.
+    pub value: Value,
+    /// The word `default`, or the file and the line that contain the value.
+    pub source: String,
+}
+
+impl From<&crate::config::Entry> for ConfigEntry {
+    fn from(entry: &crate::config::Entry) -> Self {
+        Self {
+            key: entry.key.to_string(),
+            value: entry.value.clone(),
+            source: entry.source.to_string(),
+        }
+    }
+}
+
+/// An access method that is in use for a server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ActiveAddOn {
+    /// The server.
+    pub server: ServerName,
+    /// The access method.
+    pub method: AccessMethod,
+    /// The state of the method.
+    pub state: AddOnState,
+}
+
+/// The state of an access method for one server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub enum AddOnState {
+    /// The connection is not available at this time.
+    Starting,
+    /// The players can connect.
+    Operating {
+        /// The address for the players.
+        address: String,
+    },
+    /// The method stopped because the user or the server stopped it.
+    Stopped,
+    /// The method stopped because of a problem.
+    Failed {
+        /// The cause, and what the user can do.
+        message: String,
+    },
+}
+
+/// The steps that each player must do to connect.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlayerSteps {
+    /// The address for the players.
+    pub address: String,
+    /// The steps in their order. They do not contain the password.
+    pub steps: Vec<String>,
+}
+
+/// The status of the software updates.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UpdateStatus {
+    /// The version of the installed software.
+    pub installed: String,
+    /// The result of the last check.
+    pub state: UpdateState,
+}
+
+/// The result of the last check for an update.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub enum UpdateState {
+    /// The software made no check at this time.
+    NotChecked,
+    /// There is no newer version.
+    UpToDate,
+    /// There is a newer version.
+    Available {
+        /// The new version.
+        version: String,
+    },
+    /// The new version is on the computer, and its signature is correct.
+    Prepared {
+        /// The new version.
+        version: String,
+    },
+    /// The software could not confirm or get an update.
+    Failed {
+        /// The cause, and what the user can do.
+        message: String,
+    },
+}

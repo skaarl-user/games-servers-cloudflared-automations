@@ -7,6 +7,8 @@
 
 pub mod addon;
 pub mod config;
+pub mod dependency;
 pub mod game;
+pub mod message;
 pub mod server;
 pub mod text;
