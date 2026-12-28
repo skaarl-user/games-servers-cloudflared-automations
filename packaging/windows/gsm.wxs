@@ -1,0 +1,56 @@
+<!--
+  The early test installer. It contains only the program `gsm`.
+  Its purpose is to show if Smart App Control blocks our files.
+  Session 9 replaces it with the full installer of ADR 0004.
+
+  build.ps1 supplies the variables Version, ProgramDirectory, and RepositoryDirectory.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+      Name="gsm (early test)"
+      Manufacturer="SkaarlK"
+      Version="$(Version)"
+      UpgradeCode="086FE8BB-44FA-45D5-A21B-332FD6863E9C"
+      Language="1033"
+      Scope="perMachine">
+
+    <SummaryInformation Description="Early test of the game server manager" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of gsm is installed. Remove it before you install this version." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/skaarl-user/games-servers-cloudflared-automations" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="gsm">
+        <Component Id="Program">
+          <File Id="gsm.exe" Source="$(ProgramDirectory)/gsm.exe" KeyPath="yes" />
+        </Component>
+        <Component Id="License">
+          <File Id="LICENSE.txt" Name="LICENSE.txt" Source="$(RepositoryDirectory)/LICENSE" KeyPath="yes" />
+        </Component>
+        <Component Id="LicenseException">
+          <File Id="LICENSE_EXCEPTION.md" Source="$(RepositoryDirectory)/LICENSE-EXCEPTION.md" KeyPath="yes" />
+        </Component>
+        <Component Id="Disclaimer">
+          <File Id="DISCLAIMER.md" Source="$(RepositoryDirectory)/DISCLAIMER.md" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <!-- The user is not a coder. This shortcut starts the program in a window that stays open. -->
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="TestShortcut">
+        <Shortcut
+            Id="TestShortcut"
+            Name="gsm early test"
+            Description="Shows the version of gsm"
+            Target="[System64Folder]cmd.exe"
+            Arguments="/d /k &quot;&quot;[INSTALLFOLDER]gsm.exe&quot; --version&quot;"
+            WorkingDirectory="INSTALLFOLDER" />
+        <!-- The validation rule ICE43 accepts only a key of the user (HKCU) for a component with a shortcut. -->
+        <RegistryValue Root="HKCU" Key="Software\gsm" Name="TestShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+  </Package>
+</Wix>
