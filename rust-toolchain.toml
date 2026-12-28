@@ -1,0 +1,6 @@
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"
+# The Linux checks compile the Windows code with this target. Releases use `x86_64-pc-windows-msvc`.
+targets = ["x86_64-pc-windows-gnu"]

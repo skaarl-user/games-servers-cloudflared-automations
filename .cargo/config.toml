@@ -1,0 +1,6 @@
+# ADR 0010, "Build". The static C runtime lets a program start without a separate Microsoft package.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "control-flow-guard", "-C", "target-feature=+crt-static"]
+
+# Linux needs no flags, because Rust uses PIE and full RELRO by default.
+# Do not set `relocation-model=pie`. It also changes the procedural macros, and they then fail to load.

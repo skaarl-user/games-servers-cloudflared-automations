@@ -1,0 +1,141 @@
+# Builds one stable release from `main`. Only the owner starts it.
+# The rules are in CLAUDE.md, sections "GitHub Actions" and "Versions".
+#
+# This pipeline is not complete. Do not publish a stable release before later sessions add these tests:
+# - the isolation of the game servers on Windows (Session 4)
+# - the update from the last published version, the rollback, and the version of the update manifest (Session 9)
+name: Stable release
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+# Only one run at a time. A new run waits, and it does not stop the current run.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Version check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      # The check only reads. But GitHub shows draft releases only to a token that can write.
+      contents: write
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # The check only reads Cargo.toml. Thus, it does not download the Rust version of the project.
+          RUSTUP_TOOLCHAIN: stable
+        run: |
+          version=$(scripts/check-version.sh "$GITHUB_REF_NAME")
+          echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+
+  checks:
+    name: Checks, SBOM, and container build
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The cache contains only downloaded source code, and no compiled files.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - name: Build the development container
+        run: docker build --file Containerfile --tag gsm-dev .
+      - name: Do all checks and write the SBOM
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          mkdir -p dist ~/.cargo/registry
+          in_container() {
+            docker run --rm --user "$(id -u):$(id -g)" \
+              --volume "$PWD:/workspace" --volume "$HOME/.cargo/registry:/opt/cargo/registry" \
+              gsm-dev "$@"
+          }
+          in_container scripts/check.sh
+          in_container cargo cyclonedx --manifest-path crates/gsm-cli/Cargo.toml --format json \
+            --describe binaries --target x86_64-pc-windows-msvc
+          mv crates/gsm-cli/gsm_bin.cdx.json "dist/gsm-$VERSION-x86_64-pc-windows-msvc.cdx.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: dist/
+          if-no-files-found: error
+          retention-days: 5
+
+  windows:
+    name: Windows build
+    needs: [version, checks]
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The cache contains only downloaded source code, and no compiled files.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - run: cargo test --workspace --locked --target x86_64-pc-windows-msvc
+      - run: packaging/windows/build.ps1
+      - run: packaging/windows/test-msi.ps1 -Version $env:VERSION
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: dist/
+          if-no-files-found: error
+          retention-days: 5
+
+  draft:
+    name: Draft release
+    needs: [version, checks, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      attestations: write
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      # SLSA build provenance. The script of the owner verifies it before the signature.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*
+          create-storage-record: false
+      - run: scripts/draft-release.sh "$VERSION" dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}

@@ -55,7 +55,8 @@ The installer must permit a lower version, because step 7 needs it. Only the hel
 - Nobody confirmed that Windows Installer restores the old version when a new installation fails. The test must show this.
 - Smart App Control can block the `.msi`, the programs, and the helper. See [Windows trust](../research/windows-trust.md).
 - Test this early with a small `.msi`. See [the implementation plan](../architecture/implementation-plan.md).
-- WiX Toolset 7 has a fee agreement. A user with less than 10,000 USD of revenue each year does not pay [2]. The owner must accept this agreement.
+- WiX Toolset 7 has a fee agreement. A user with less than 10,000 USD of revenue each year does not pay [2]. The owner accepted this agreement on 2026-12-28.
+- If the project earns money later, examine this agreement again.
 - Apply an Authenticode signature later between the build and the metadata. The design does not change.
 
 ## Sources
