@@ -1,0 +1,74 @@
+//! The isolation tests of ADR 0011.
+//!
+//! The program starts a copy of itself as a hacked game server. This copy does the actions of an attacker.
+//! First, it operates without isolation. Each action must then be possible, because a test that cannot fail is useless.
+//! Then it operates in the isolation, and each action must fail.
+//!
+//! The options add tests with real programs. The document `docs/setup/isolation-tests.md` describes them.
+#![forbid(unsafe_code)]
+
+mod attack;
+mod computer;
+#[cfg(windows)]
+mod drive;
+mod games;
+mod results;
+mod server;
+
+use std::{path::PathBuf, process::ExitCode};
+
+use results::Results;
+
+/// The real programs to test.
+#[derive(Debug, Default)]
+struct Options {
+    /// The directory of a Java development kit.
+    java: Option<PathBuf>,
+    /// The directory of the Terraria server.
+    terraria: Option<PathBuf>,
+}
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    let mut arguments = std::env::args().skip(1).peekable();
+    if arguments.peek().map(String::as_str) == Some(attack::COMMAND) {
+        return attack::run(&arguments.nth(1).unwrap_or_default());
+    }
+    let options = match read(arguments) {
+        Ok(options) => options,
+        Err(message) => {
+            eprintln!("{message}");
+            return ExitCode::from(2);
+        }
+    };
+    let mut results = Results::default();
+    if let Err(error) = run(&options, &mut results).await {
+        results.add("the test program operates", Err(error));
+    }
+    results.finish()
+}
+
+fn read(mut arguments: impl Iterator<Item = String>) -> Result<Options, String> {
+    let mut options = Options::default();
+    while let Some(argument) = arguments.next() {
+        let option = match argument.as_str() {
+            "--java" => &mut options.java,
+            "--terraria" => &mut options.terraria,
+            _ => return Err(format!("There is no option with the name {argument}.")),
+        };
+        *option = Some(arguments.next().ok_or("A directory is missing.")?.into());
+    }
+    Ok(options)
+}
+
+async fn run(options: &Options, results: &mut Results) -> Result<(), String> {
+    let computer = computer::Computer::prepare().map_err(|error| error.to_string())?;
+    server::run(&computer, results).await?;
+    if let Some(java) = &options.java {
+        games::java(&computer, java, results).await?;
+    }
+    if let Some(terraria) = &options.terraria {
+        games::terraria(&computer, terraria, results).await?;
+    }
+    Ok(())
+}
