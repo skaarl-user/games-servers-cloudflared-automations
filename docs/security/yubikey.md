@@ -295,11 +295,13 @@ We did not test this for an `ed25519-sk` key, and the GitHub documentation does 
 The second YubiKey is a spare. It must have its own release key and its own Git key.
 It is not possible to copy a private key from one YubiKey to a different YubiKey.
 
-1. Get a YubiKey with firmware 5.7 or later.
+1. Get a YubiKey 5 with firmware 5.7 or later. The normal version is sufficient, and a FIPS version is not necessary.
 2. Do steps 1 to 6 with `$n = 2`. Use different codes.
 3. Send only `release-key-2.pub.pem`, `git_signing_key_2.pub`, and the test signature to Claude.
 4. Keep the second YubiKey in a different location from the first one.
 5. Test the second YubiKey two times each year with step 4.
+
+Do not buy the FIPS 140-2 version. Its firmware is 5.4, and it cannot make an Ed25519 key in PIV [8].
 
 Do this procedure **before the first release**. The software can accept only the release keys that it already contains.
 
@@ -448,3 +450,4 @@ We did not test these items:
 5. [`yubico-piv-tool` source code](https://github.com/Yubico/yubico-piv-tool)
 6. [`ssh-keygen` manual, OpenSSH](https://man.openbsd.org/ssh-keygen.1)
 7. [About commit signature verification, GitHub](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification)
+8. [FIPS versions, Yubico](https://docs.yubico.com/hardware/yubikey/yk-tech-manual/yk5-fips-140-compare.html)
