@@ -3,8 +3,8 @@
 //! The game server accepts connections only from its own isolation. The daemon opens the port for the players.
 //! The launcher keeps one connection to the daemon in reserve, and the daemon uses it for the next player:
 //!
-//! 1. The daemon sends [`START`].
-//! 2. The launcher connects to the game server, and it answers with [`OPEN`] or [`CLOSED`].
+//! 1. The daemon sends `START`.
+//! 2. The launcher connects to the game server, and it answers with `OPEN` or `CLOSED`.
 //! 3. The two programs carry all bytes until one side closes. At the same time, the launcher makes a new reserve.
 //!
 //! A hacked game server can also connect to the daemon in place of the launcher.

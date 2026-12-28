@@ -28,7 +28,7 @@ check_lint() {
 # ADR 0010: only `gsm-os` can contain `unsafe` code.
 check_unsafe() {
   local root missing=0
-  for root in crates/*/src/lib.rs crates/*/src/main.rs; do
+  for root in crates/*/src/lib.rs crates/*/src/main.rs crates/*/src/bin/*/main.rs; do
     [[ -f $root && $root != crates/gsm-os/* ]] || continue
     if ! grep -qxF '#![forbid(unsafe_code)]' "$root"; then
       echo "$root must contain the line #![forbid(unsafe_code)]" >&2

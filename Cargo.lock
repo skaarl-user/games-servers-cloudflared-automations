@@ -455,6 +455,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "gsm-launcher"
+version = "0.1.0-rc"
+dependencies = [
+ "gsm-core",
+ "gsm-os",
+ "landlock",
+ "rustix",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "gsm-net"
 version = "0.1.0-rc"
 dependencies = [

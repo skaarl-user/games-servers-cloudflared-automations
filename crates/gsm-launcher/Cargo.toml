@@ -22,6 +22,10 @@ name = "gsm-isolation-test"
 path = "src/bin/gsm-isolation-test/main.rs"
 required-features = ["isolation-test"]
 
+[[test]]
+name = "isolation"
+required-features = ["isolation-test"]
+
 [dependencies]
 gsm-core = { workspace = true, optional = true }
 gsm-os.workspace = true
