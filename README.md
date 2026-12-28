@@ -56,6 +56,7 @@ Copyright (C) 2026 SkaarlK
 This software is free software under the GNU Affero General Public License, version 3 or later (`AGPL-3.0-or-later`).
 You can use, change, and redistribute it. If you distribute it, you must supply the source code under the same license.
 If you let other people use a changed version through a network, you must also offer them its source code.
+The [private play exception](LICENSE-EXCEPTION.md) removes this network rule when you play with friends and ask for nothing in exchange.
 The full text is in [`LICENSE`](LICENSE).
 
 This software has no guarantee of any kind. You use it at your own risk.

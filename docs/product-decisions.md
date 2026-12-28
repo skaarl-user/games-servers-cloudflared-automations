@@ -56,6 +56,11 @@ The copyright name is `SkaarlK`. The license text is in [`LICENSE`](../LICENSE).
 - A person who distributes the software must supply its source code under the same license.
 - A person who offers a changed version through a network must offer its source code to the users.
 - The license does not permit closed-source versions.
+- Private use without distribution has no obligations, with or without changes.
+- The [private play exception](../LICENSE-EXCEPTION.md) permits free private play with friends without the network rule.
+- The full license applies when a person asks for something in exchange for access.
+- Before the owner accepts code from another person, that person must agree to the exception.
+- Put the license and the exception in the package metadata when the code starts.
 - Use only dependencies that have a license compatible with `AGPL-3.0-or-later`.
 - Apply this rule to the comparison of GUI frameworks.
 - Make `cargo-deny` stop the checks if a dependency has an incompatible license.

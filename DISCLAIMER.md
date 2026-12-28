@@ -24,6 +24,8 @@ If your server explodes, your creeper explodes, or your cat unionizes because yo
 - You can use it, change it, and redistribute it.
 - If you distribute it, changed or not, you must supply the source code under the same license.
 - If you change it and let people use it over a network, you must offer those people your source code too.
+- Playing with your friends for free? Then forget the paperwork. The [private play exception](LICENSE-EXCEPTION.md) covers you, with or without changes.
+- Asking for money, or for anything else, in exchange for access? Then the full license applies to you.
 - No closed-source versions. No "but it's a cloud service" versions either.
 
 **No warranty.** You get this software as is, with no guarantee of any kind.
@@ -43,6 +45,6 @@ If your server explodes, your creeper explodes, or your cat unionizes because yo
 
 If one of these exists, it's because of those limits, not on purpose. The source code is public, so you can check it yourself.
 
-**If this page and the [license](LICENSE) disagree, the license wins.** The jokes are not legal terms.
+**If this page disagrees with the [license](LICENSE) or its [exception](LICENSE-EXCEPTION.md), they win.** The jokes are not legal terms.
 
 Copyright (C) 2026 SkaarlK
