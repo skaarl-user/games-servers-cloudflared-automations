@@ -44,9 +44,48 @@ The screenshot says that Tailscale updates itself, and that its installation nee
 
 ## Arch Linux
 
-Nobody examined the installation methods for Arch Linux at this time.
+The official `extra` repository contains these packages [3][4][5]:
+
+| Dependency | Command |
+|---|---|
+| `cloudflared` | `sudo pacman -S cloudflared` |
+| Tailscale | `sudo pacman -S tailscale` |
+| Java 25 for Minecraft | `sudo pacman -S jre25-openjdk-headless` |
+
+`pacman` verifies the package signatures. The AUR is not necessary for these dependencies.
+
+## Java on Windows 11
+
+Minecraft 26.4 needs Java 25. Nobody tested these methods:
+
+| Method | Command or source |
+|---|---|
+| `winget` | `winget install --id EclipseAdoptium.Temurin.25.JRE` |
+| Archive | The Adoptium download service. It supplies SHA-256 checksums and GPG signatures [6]. |
+
+## XNA Framework on Windows 11
+
+The Terraria server for Windows needs .NET Framework 4 and the XNA Framework 4.0 of Microsoft [7].
+We examined the server archive 1.4.6.2. The program refers to `Microsoft.Xna.Framework`, but the archive does not contain it.
+
+- If the Terraria game is on the computer, the XNA Framework is there also [7].
+- If the game is not there, the user must install it. Nobody tested these methods:
+
+| Method | Command or source |
+|---|---|
+| `winget` | `winget install --id Microsoft.XNARedist` [8] |
+| Windows Installer | `xnafx40_redist.msi` from the Microsoft Download Center [9] |
+
+The Linux server contains its own replacement for the XNA Framework. It needs no installation.
 
 ## Sources
 
 1. [`cloudflared` README](https://github.com/cloudflare/cloudflared/blob/master/README.md)
 2. [Tailscale on Windows with MSI](https://tailscale.com/docs/install/windows/msi)
+3. [`cloudflared`, Arch Linux](https://archlinux.org/packages/extra/x86_64/cloudflared/)
+4. [Tailscale, Arch Linux](https://www.archlinux.org/packages/extra/x86_64/tailscale)
+5. [`jre25-openjdk-headless`, Arch Linux](https://archlinux.org/packages/extra/x86_64/jre25-openjdk-headless/)
+6. [GPG verification, Adoptium](https://adoptium.net/installation/gpg-verification/)
+7. [Terraria dedicated server, Terraria Wiki](https://terraria.wiki.gg/wiki/Dedicated_Server). This is not vendor documentation.
+8. [`Microsoft.XNARedist`, winstall](https://winstall.app/apps/Microsoft.XNARedist). This is not vendor documentation.
+9. [XNA Framework Redistributable 4.0 Refresh, Microsoft](https://www.microsoft.com/en-us/download/details.aspx?id=27598)
