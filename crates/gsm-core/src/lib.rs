@@ -5,5 +5,7 @@
 //! The module design is in `docs/architecture/README.md`.
 #![forbid(unsafe_code)]
 
+pub mod addon;
 pub mod config;
+pub mod game;
 pub mod text;
