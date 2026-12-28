@@ -38,6 +38,9 @@ cargo auditable build --release --locked --package gsm-cli --target $target
 
 $dist = (New-Item -ItemType Directory -Force "$repository/dist").FullName
 $msi = "$dist/gsm-$version-x86_64.msi"
+# WiX Toolset 7 stops if nobody accepts its fee agreement. The owner accepted it for this project (ADR 0004).
+# If you use this script for a different project, read the agreement first: https://wixtoolset.org/osmf/
+$acceptance = '--acceptEula', 'wix7'
 dotnet tool restore
 dotnet tool run wix -- build "$PSScriptRoot/gsm.wxs" `
   -arch x64 `
@@ -46,8 +49,9 @@ dotnet tool run wix -- build "$PSScriptRoot/gsm.wxs" `
   -d "RepositoryDirectory=$repository" `
   -intermediateFolder "$repository/target/wix" `
   -pdbtype none `
-  -out $msi
+  -out $msi `
+  @acceptance
 # These are the validation rules of Microsoft for .msi files.
-dotnet tool run wix -- msi validate $msi
+dotnet tool run wix -- msi validate $msi @acceptance
 
 Write-Output "Built $msi"
