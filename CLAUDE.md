@@ -74,6 +74,7 @@ Session pull request:
 Owner review of pull requests into `develop`:
 
 - Request the owner's review for changes to security, signatures, updates, architecture, public interfaces, or dependencies. Then wait.
+- GitHub refuses a review request to the pull request author, and the owner is the author. Ask for the review in the project thread.
 - Merge small, low-risk changes without the owner's review.
 - If the owner tells you to continue without a review, do not wait. This permission applies only to the thread or session that the owner names.
 
