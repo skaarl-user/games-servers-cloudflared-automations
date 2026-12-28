@@ -383,7 +383,20 @@ These two signatures have different functions. One does not replace the other.
 - An Authenticode signature changes the file. Apply it before you make and sign the manifest.
 - The first installation is a special case. Our software is not there yet, so only Windows examines the `.msi`.
 
-The owner did not decide if we buy a certificate. The facts and sources are in [`windows-trust.md`](../research/windows-trust.md).
+Decision of the owner, 2026-12-28: start without a certificate. After the first release, apply to the free service of SignPath Foundation [9].
+
+- Until then, Windows does not know the publisher of the `.msi`. Smart App Control can block it.
+- With this service, Windows shows "SignPath Foundation" as the publisher.
+- SignPath Foundation can refuse the application. The owner then makes a new decision.
+
+These conditions of SignPath Foundation affect the design [9]:
+
+- An automated build makes the files from the source code.
+- The home page of the project contains a code signing policy.
+- If the software sends user data to other systems, the installer tells the user. The user can disable this function.
+- The software does not contain functions that find or use security defects.
+
+More facts and sources are in [`windows-trust.md`](../research/windows-trust.md).
 
 ## Requirements for the updater
 
@@ -392,6 +405,7 @@ These items are input for the architecture session:
 - Accept a minimum of two release keys, so that the second YubiKey can replace the first one.
 - Permit a signed release to add a release key and to remove a release key.
 - Decide how the software prevents an attack with a stolen release key. The attacker could try to remove the good key.
+- Keep a place for the Authenticode signature between the build and the manifest.
 - Keep the signed manifest at 3071 bytes or less, or sign a hash of a larger file.
 - Test the verification with the test signature in this document.
 
@@ -451,3 +465,4 @@ We did not test these items:
 6. [`ssh-keygen` manual, OpenSSH](https://man.openbsd.org/ssh-keygen.1)
 7. [About commit signature verification, GitHub](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification)
 8. [FIPS versions, Yubico](https://docs.yubico.com/hardware/yubikey/yk-tech-manual/yk5-fips-140-compare.html)
+9. [Terms for open-source projects, SignPath Foundation](https://signpath.org/terms)
