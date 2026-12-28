@@ -186,6 +186,7 @@ async fn serve_quad9(
     answer: impl Fn(Message) -> Option<Reply> + Send,
 ) {
     let Ok(mut connection) = h2::server::handshake(stream).await else {
+        names.lock().unwrap().push("not HTTP/2".to_owned());
         return;
     };
     let mut open = Vec::new();

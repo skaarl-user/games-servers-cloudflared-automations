@@ -1,8 +1,9 @@
 //! The client uses only HTTPS, host names, and the limits of each request.
 
-use std::process::Command;
+use std::{process::Command, time::Duration};
 
 use gsm_core::config::Dns;
+use tokio::time::timeout;
 
 use super::{
     NONE, SHORT, client, normal_client,
@@ -209,9 +210,11 @@ async fn a_request_has_a_time_limit() {
     for settings in [total, idle] {
         let client = HttpClient::with_settings(Dns::Quad9, &settings).unwrap();
         for path in ["/no-answer", "/part"] {
-            let result = client.fetch(&files.url(path), 100).await;
+            let url = files.url(path);
+            // The other limits are longer than this time.
+            let result = timeout(Duration::from_secs(20), client.fetch(&url, 100)).await;
             assert!(
-                matches!(result, Err(Error::Timeout { .. })),
+                matches!(result, Ok(Err(Error::Timeout { .. }))),
                 "{path}: {result:?}"
             );
         }

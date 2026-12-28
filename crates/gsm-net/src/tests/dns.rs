@@ -121,9 +121,11 @@ async fn an_incorrect_answer_is_not_an_answer() {
             content_type: "text/html",
             ..correct(query)
         },
-        |query| Reply {
-            body: vec![0; 65_536],
-            ..correct(query)
+        // Without the size limit, this answer is correct.
+        |query| {
+            let mut reply = correct(query);
+            reply.body.resize(65_536, 0);
+            reply
         },
         |query| Reply {
             body: b"<html>".to_vec(),
