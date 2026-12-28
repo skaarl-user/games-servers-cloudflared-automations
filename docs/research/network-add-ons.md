@@ -46,7 +46,8 @@ The Minecraft mod Modflared says that a player does not have to install `cloudfl
 
 The prototype also used these facts. Confirm them:
 
-- The Steam libraries are in `steamapps\libraryfolders.vdf`. The server is in `steamapps\common\Terraria\TerrariaServer.exe`.
+- The default server path is `C:\Program Files (x86)\Steam\steamapps\common\Terraria\TerrariaServer.exe`.
+- The user can put Steam games in a different library. The file `steamapps\libraryfolders.vdf` lists the libraries.
 - The local worlds are in `Documents\My Games\Terraria\Worlds`. A Steam Cloud world is not in this folder.
 
 ## Design ideas from the prototype
