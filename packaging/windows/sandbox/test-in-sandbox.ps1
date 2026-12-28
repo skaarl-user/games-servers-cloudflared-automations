@@ -53,14 +53,16 @@ function Invoke-Installer([string] $Action) {
   }
 }
 
-# Windows gives 4551 when an application control policy forbids the program.
+# Windows gives one of these codes when Smart App Control or a different application control policy forbids a program:
+# 4551 is the general code. The other codes give the cause, for example 4559 when the cloud service is not available.
+$blockCodes = 4551, 4556, 4557, 4558, 4559, 4580, 4581, 4582
 function Invoke-Program {
   if (-not (Test-Path $program)) { return 'NOT KNOWN (gsm is not installed)' }
   try { $version = & $program --version } catch {
     $cause = $_.Exception
     while ($cause.InnerException) { $cause = $cause.InnerException }
     $code = $cause.PSObject.Properties['NativeErrorCode']
-    if ($code -and $code.Value -eq 4551) { return 'BLOCKED (code 4551)' }
+    if ($code -and $blockCodes -contains $code.Value) { return "BLOCKED (code $($code.Value))" }
     return "FAILED ($($cause.Message))"
   }
   if ($LASTEXITCODE -eq 0 -and $version -match '^gsm \d') { "OK ($version)" } else { "FAILED (code $LASTEXITCODE)" }
