@@ -116,9 +116,10 @@ A second build on a different computer would show this, if the two builds give e
 | Threat | Attacker | Measures | Remaining risk |
 |---|---|---|---|
 | False DNS answers | Network | Quad9 through HTTPS, without a silent change ([0009](../adr/0009-http-and-dns.md)) | The user disables it. Certificates still protect the requests. |
+| A server sends our requests to a device in the local network | Network, supplier | Only HTTPS, host names, and public addresses, also after a redirect ([0009](../adr/0009-http-and-dns.md)) | None that we know |
 | An open port stays after the game | Network | The daemon removes its UPnP mappings. A lease ends them after a failure ([0007](../adr/0007-network-add-ons.md)). | A router that ignores the lease time |
 | DMZ opens all ports | Network | Instructions and a warning only | The user does it nevertheless |
-| Loss of private data | All | No telemetry. Diagnostic files stay on the computer. | The user shares a log. It can contain addresses of players. |
+| Loss of private data | All | No telemetry. Diagnostic files stay on the computer. | The user shares a log. It can contain addresses of players. Windows examines certificates with its own DNS settings. |
 
 ### Source code and dependencies
 

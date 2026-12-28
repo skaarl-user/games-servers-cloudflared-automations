@@ -30,6 +30,27 @@ Use `reqwest` with `rustls` and HTTP/2. Supply a small resolver that sends each 
 - Do not use the proxy settings of the operating system. A proxy could resolve the names itself.
 - Do not send telemetry. The software sends no data about the user.
 
+### Details
+
+The thread that built `gsm-net` added these rules:
+
+- The resolver asks only for IPv4 addresses, because the software connects to Quad9 through IPv4.
+- Each query uses a new connection, so that an old connection cannot cause a false alert about Quad9.
+- If the first address gives no correct answer in 12 seconds, the resolver asks the second address.
+- An address must contain a host name. An IP address would not use the resolver.
+- Do not connect to a private or local address. Thus, a hostile name cannot reach a device in the local network.
+- Follow a maximum of five redirects. Each redirect must obey the same rules.
+- An error message contains only the host name, because a redirect address of GitHub contains temporary access data.
+- A download goes to a temporary file first. After the check of the checksum, the software moves it to its destination.
+
+| Limit | Value |
+|---|---|
+| Time to find the address and to connect | 45 seconds |
+| Time without new data | 1 minute |
+| Total time of a request for a small file | 2 minutes |
+| Total time of a download | 2 hours |
+| Size | The caller must give a limit for each request |
+
 ### Hosts
 
 | Host | Purpose |
@@ -45,6 +66,8 @@ Use `reqwest` with `rustls` and HTTP/2. Supply a small resolver that sends each 
 - Our test showed that all names go through our resolver, also `localhost`. A stopped resolver stops the request.
 - The real Quad9 service answered our messages with HTTP/2 and refused HTTP/1.1.
 - Quad9 can see the names of the hosts, but not the contents.
+- The operating system supplies the root certificates. A program that adds its own root certificate, such as some antivirus software, can read our requests.
+- On Windows, the operating system also examines if a certificate is revoked. For this, it can send its own requests with its own DNS settings.
 - This rule does not apply to other programs. The game servers, `cloudflared`, Tailscale, `winget`, and `pacman` use their own DNS settings.
 - A computer that needs a proxy for internet access cannot use the software in the first release.
 

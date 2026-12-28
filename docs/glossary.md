@@ -8,6 +8,7 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | ADR | Architecture decision record. A document that gives one design decision and its reasons. |
 | Attestation (GitHub) | A signed statement from GitHub about the source code and the workflow of a file. |
 | Authenticode signature | A signature that tells Windows the publisher of a program. |
+| Checksum | The hash that a publisher supplies for a file. The software compares it with the hash of the download. |
 | Core | The Rust library that manages game servers. It does not depend on the GUI. |
 | Daemon | The program `gsmd`. It operates in the background and owns the game servers. |
 | Default | A value in the program. The software uses it when no override file replaces it. |
