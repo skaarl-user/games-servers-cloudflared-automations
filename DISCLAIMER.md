@@ -19,10 +19,12 @@ If your server explodes, your creeper explodes, or your cat unionizes because yo
 
 ## The part where I'm serious
 
-**The license.** This software is free and open source, under the [GNU General Public License, version 3 or later](LICENSE).
+**The license.** This software is free and open source, under the [GNU Affero General Public License, version 3 or later](LICENSE).
 
 - You can use it, change it, and redistribute it.
-- If you distribute it, changed or not, you must supply the source code under the same license. No closed-source versions.
+- If you distribute it, changed or not, you must supply the source code under the same license.
+- If you change it and let people use it over a network, you must offer those people your source code too.
+- No closed-source versions. No "but it's a cloud service" versions either.
 
 **No warranty.** You get this software as is, with no guarantee of any kind.
 

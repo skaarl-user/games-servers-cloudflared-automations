@@ -49,15 +49,16 @@ The other rules for `unsafe` code are in [`CLAUDE.md`](../CLAUDE.md).
 
 ## License
 
-The license is the GNU General Public License, version 3 or later. The SPDX identifier is `GPL-3.0-or-later`.
+The license is the GNU Affero General Public License, version 3 or later. The SPDX identifier is `AGPL-3.0-or-later`.
 The copyright name is `SkaarlK`. The license text is in [`LICENSE`](../LICENSE).
 
 - All persons can use, change, and redistribute the software.
 - A person who distributes the software must supply its source code under the same license.
+- A person who offers a changed version through a network must offer its source code to the users.
 - The license does not permit closed-source versions.
-- Use only dependencies that have a license compatible with `GPL-3.0-or-later`.
+- Use only dependencies that have a license compatible with `AGPL-3.0-or-later`.
 - Apply this rule to the comparison of GUI frameworks.
-- Make `cargo-deny` stop the checks if a dependency has a different license.
+- Make `cargo-deny` stop the checks if a dependency has an incompatible license.
 
 The statements of the owner about guarantees and security are in [`DISCLAIMER.md`](../DISCLAIMER.md).
 
