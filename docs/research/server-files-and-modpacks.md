@@ -211,6 +211,8 @@ Use the formats and the services of the providers, but not their programs.
 
 ## Recommendation
 
+On 2026-12-28, the owner decided that modpacks come in the release after the first. The other items are recommendations.
+
 | Stage | Contents |
 |---|---|
 | First release | Minecraft without mods, from version 1.18.1. Terraria from the Steam library only. |
