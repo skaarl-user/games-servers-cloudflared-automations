@@ -66,7 +66,7 @@ stateDiagram-v2
     Stopping --> Stopped: exit
     Failed --> Starting: start
     Stopped --> Updating: update
-    Updating --> Stopped: files verified
+    Updating --> Stopped: files verified, or old files kept
 ```
 
 One pure function controls the states: `step(state, event) -> (state, actions)`.
