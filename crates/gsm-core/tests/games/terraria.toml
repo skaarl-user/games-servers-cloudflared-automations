@@ -1,0 +1,36 @@
+id = "terraria"
+name = "Terraria"
+source = { kind = "steam-library", app = 105600 }
+stop = { console = "exit", timeout_seconds = 120 }
+ready = { port = "game", timeout_seconds = 600 }
+backup = ["worlds"]
+access = "password"
+
+[start.windows]
+runtime = "xna"
+program = "TerrariaServer.exe"
+args = ["-config", "manager-config.txt", "-ip", "127.0.0.1", "-noupnp"]
+
+[start.linux]
+runtime = "none"
+program = "TerrariaServer.bin.x86_64"
+args = ["-config", "manager-config.txt", "-ip", "127.0.0.1", "-noupnp"]
+
+[[ports]]
+id = "game"
+protocol = "tcp"
+default = 7777
+
+# The size of a new world is 1 (small), 2 (medium), or 3 (large).
+[files."manager-config.txt"]
+format = "properties"
+
+[files."manager-config.txt".values]
+autocreate = "2"
+maxplayers = "8"
+password = "{password}"
+port = "{ports.game}"
+secure = "1"
+upnp = "0"
+world = "worlds/world.wld"
+worldname = "world"
