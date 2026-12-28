@@ -6,11 +6,13 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 |---|---|
 | Add-on | An optional component that makes a game server available through a network. |
 | ADR | Architecture decision record. A document that gives one design decision and its reasons. |
+| Authenticode signature | A signature that tells Windows the publisher of a program. |
 | Core | The Rust library that manages game servers. It does not depend on the GUI. |
 | DMZ | A router function that sends all unassigned incoming traffic to one computer. |
 | Draft release | A GitHub release that the owner did not publish. |
 | FOSS | Free and open-source software. All persons can use, change, and redistribute it. |
 | Game server | A program that hosts one game for its players. |
+| Git key | The `ed25519-sk` key on a YubiKey that signs the commits of the owner. |
 | Headless use | Operation through the command-line interface, without the GUI. |
 | Immutable release | A published GitHub release whose files and tag cannot change. |
 | Manifest | The signed file that lists the files, hashes, and version of a release. |
@@ -20,6 +22,8 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Port forwarding | A router rule that sends the traffic of one port to one computer. |
 | Quick Tunnel | A temporary Cloudflare tunnel that does not need an account. |
 | Release candidate (RC) | A pre-release build from `develop`. |
+| Release key | The Ed25519 key in PIV slot 9c of a YubiKey that signs the manifest of each release. |
+| Release signature | The signature that the owner makes with the release key. The updater verifies it. |
 | Ruleset | A named list of GitHub rules for branches or tags. |
 | Server Manager only | The mode without a network add-on. The software hides all network functions. |
 | Session pull request | The pull request from `develop` into `main` for one session. |
