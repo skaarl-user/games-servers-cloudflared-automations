@@ -52,7 +52,7 @@ const WRONG_FILE_NAME: &str = "the file name is incorrect. \
 /// Tells if a file name has the extension of an override file.
 ///
 /// The software ignores all other files, for example the copies that an editor makes.
-/// An extension in capital letters is not ignored, because [`resolve`](super::resolve) must report it.
+/// An extension in capital letters is not ignored, because [`resolve`](super::resolve()) must report it.
 #[must_use]
 pub fn is_override_file(file_name: &str) -> bool {
     file_name

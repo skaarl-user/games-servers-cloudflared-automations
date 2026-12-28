@@ -1,5 +1,8 @@
 //! Tests of the program `gsm` as a user starts it.
-#![allow(clippy::unwrap_used, reason = "a failure in a test function must stop the test")]
+#![allow(
+    clippy::unwrap_used,
+    reason = "a failure in a test function must stop the test"
+)]
 
 use std::{
     fs,

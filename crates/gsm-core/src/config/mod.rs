@@ -1,6 +1,6 @@
 //! The configuration layers of ADR 0008.
 //!
-//! [`resolve`] combines the defaults in the program with the override files of two directories.
+//! [`resolve()`] combines the defaults in the program with the override files of two directories.
 //! An override file replaces only the values that it contains.
 //!
 //! ```
