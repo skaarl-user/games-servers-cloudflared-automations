@@ -162,6 +162,8 @@ fn is_unsafe(character: char) -> bool {
             character,
             // Line and paragraph separators.
             '\u{2028}' | '\u{2029}'
+            // The byte order mark. The Terraria server writes it into its output.
+            | '\u{feff}'
             // Characters that change the text direction. They can hide the real text.
             | '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
         )
@@ -213,6 +215,7 @@ mod tests {
             ("a\u{9b}31mb", "a31mb"),
             ("user\u{202e}gpj.exe", "usergpj.exe"),
             ("a\u{2067}b\u{2069}", "ab"),
+            ("\u{feff}Error", "Error"),
             ("Ünïcode ✓ 你好", "Ünïcode ✓ 你好"),
         ] {
             assert_eq!(
