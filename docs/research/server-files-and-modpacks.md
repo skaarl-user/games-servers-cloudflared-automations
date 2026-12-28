@@ -126,6 +126,7 @@ The owner proposed this method. An existing server tool uses it: each user makes
 - The service has a field for the hashes of each file [10]. The software can thus possibly verify the download.
 - The user needs a developer account. This is difficult for a person who is not a coder.
 - CurseForge deletes accounts of persons who are not game developers and did not ask for a key [10].
+- CurseForge also has an application form for developers of other software, and it examines each application [9].
 - The terms do not say clearly if a user can have a key for the software of a different person. Ask CurseForge first.
 - Authors can block downloads by other software. The browser method is then still necessary.
 - Keep the key in a private file, outside the isolation. Send it only to the CurseForge hosts, and not after a redirect to a different host.
