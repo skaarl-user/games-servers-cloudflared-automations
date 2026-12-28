@@ -1,0 +1,77 @@
+[workspace]
+members = ["crates/*"]
+resolver = "3"
+
+# This is the only location of the version. Read docs/setup/builds.md before you change it.
+[workspace.package]
+version = "0.1.0-rc"
+edition = "2024"
+rust-version = "1.100"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/skaarl-user/games-servers-cloudflared-automations"
+authors = ["SkaarlK"]
+publish = false
+
+# LICENSE-EXCEPTION.md gives one more permission. The `license` field cannot contain it.
+[workspace.metadata]
+license-exception = "LICENSE-EXCEPTION.md"
+
+# All known dependencies of the approved module design (docs/architecture/README.md).
+# A crate uses them with `workspace = true`. A new line needs the review of the owner.
+# We examined their licenses and known defects before the first crate used them.
+[workspace.dependencies]
+gsm-core = { path = "crates/gsm-core" }
+
+async-trait = "0.1.95"
+aws-lc-rs = "1.20.0"
+bytes = "1.12.2"
+clap = { version = "4.6.10", default-features = false, features = ["derive", "error-context", "help", "std", "usage"] }
+futures = { version = "0.3.34", default-features = false, features = ["std"] }
+hickory-proto = { version = "0.26.4", default-features = false, features = ["std"] }
+# ADR 0002: update `iced` only in a separate thread.
+iced = { version = "=0.14.0", default-features = false, features = ["tiny-skia", "tokio", "wayland", "x11"] }
+# Without the default features, because they add a second HTTP client.
+igd-next = { version = "0.18.0", default-features = false, features = ["aio_tokio"] }
+interprocess = { version = "2.4.11", features = ["tokio"] }
+landlock = "0.4.8"
+# ADR 0009: only `gsm-net` can use `reqwest`.
+reqwest = { version = "0.13.5", default-features = false, features = ["http2", "rustls", "stream"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tempfile = "3.27.0"
+thiserror = "2.0.27"
+tokio = { version = "1.55.1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
+toml = "1.2.3"
+# ADR 0003: earlier versions have security defects.
+tough = { version = "0.24.1", default-features = false }
+url = "2.5.9"
+win32job = "2.1.0"
+windows-sys = "0.61.2"
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
+
+[workspace.lints.rust]
+missing_debug_implementations = "warn"
+missing_docs = "warn"
+# ADR 0010: only `gsm-os` can contain `unsafe` code. All other crates also use `forbid`.
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.cargo]
+# Later sessions use the other dependencies. Remove this line when each dependency has a user.
+unused_workspace_dependencies = "allow"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+expect_used = "warn"
+multiple_unsafe_ops_per_block = "deny"
+panic = "warn"
+todo = "warn"
+undocumented_unsafe_blocks = "deny"
+unimplemented = "warn"
+unwrap_used = "warn"
+
+[profile.release]
+codegen-units = 1
+lto = true
+overflow-checks = true
