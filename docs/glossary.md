@@ -27,6 +27,9 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Local protocol | The messages between the daemon and its clients on the same computer. |
 | Manifest | The signed list of the files, hashes, and version of a release. In TUF, it is the targets file with `releases.json`. |
 | Metadata | The four signed files of TUF: root, targets, snapshot, and timestamp. |
+| Mod | A program from a third party that changes a game. |
+| Mod loader | A program that starts a game with mods, such as Fabric or NeoForge. |
+| Modpack | A list of mods and settings that operate together. |
 | Override file | A configuration file that replaces only the values that it contains. |
 | Owner | The only developer. The owner makes the product, security, and release decisions. |
 | Player | A person who connects to a game server. |
