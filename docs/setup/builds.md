@@ -65,10 +65,11 @@ The test shows if Smart App Control blocks our files. See the [research](../rese
 1. Tell Claude to build the RC. The workflow makes a draft release.
 2. Download the `.msi` and `SHA256SUMS` from the draft into the fixed folder of the [YubiKey procedure](../security/yubikey.md#before-you-start).
 3. Compare the result of `Get-FileHash` for the `.msi` with the line in `SHA256SUMS`.
-4. Sign `SHA256SUMS` with the release key. Use the commands in [step 4](../security/yubikey.md#step-4-test-the-release-signature).
-5. Attach the signature to the draft with the name `SHA256SUMS.sig`.
-6. Publish the draft as a pre-release.
-7. Send the direct link of the `.msi` to the user.
+4. Test the `.msi` in [Windows Sandbox](sandbox-test.md). If a result is `FAILED`, stop and tell Claude.
+5. Sign `SHA256SUMS` with the release key. Use the commands in [step 4](../security/yubikey.md#step-4-test-the-release-signature).
+6. Attach the signature to the draft with the name `SHA256SUMS.sig`.
+7. Publish the draft as a pre-release.
+8. Send the direct link of the `.msi` to the user.
 
 ### Steps for the user
 
