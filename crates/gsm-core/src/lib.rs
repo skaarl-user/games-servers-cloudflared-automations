@@ -8,4 +8,5 @@
 pub mod addon;
 pub mod config;
 pub mod game;
+pub mod server;
 pub mod text;
