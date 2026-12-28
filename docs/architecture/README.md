@@ -35,7 +35,7 @@ flowchart TD
 
 | Crate | Type | Task | Main dependencies |
 |---|---|---|---|
-| `gsm-core` | Library, pure | Configuration, game definitions, server states, add-on comparison, versions, and message types | `serde`, `toml` |
+| `gsm-core` | Library, pure | Configuration, game definitions, server states, add-on comparison, versions, and message types | `serde`, `serde_json`, `toml` |
 | `gsm-os` | Library | Processes, isolation, private files, directories, and the local protocol. The only crate with `unsafe` code. | `interprocess`, `landlock`, `win32job` |
 | `gsm-net` | Library | The HTTP client, the Quad9 resolver, and verified downloads | `reqwest`, `hickory-proto` |
 | `gsm-update` | Library | TUF, the selection of an update, and the check of installed files. It has no network code. | `tough` |
@@ -52,6 +52,8 @@ Make a crate only when a thread writes its first function. Do not make empty cra
 
 ## The core
 
+The format of a game definition is in [game definitions](game-definitions.md).
+
 ### Server states
 
 ```mermaid
@@ -62,19 +64,31 @@ stateDiagram-v2
     Installing --> Absent: failure
     Stopped --> Starting: start
     Starting --> Operating: port is open
-    Starting --> Failed: time limit or exit
+    Starting --> Failed: exit
+    Starting --> Stopping: stop, or time limit
     Operating --> Stopping: stop
     Operating --> Failed: unexpected exit
     Stopping --> Stopped: exit
+    Stopping --> Failed: exit after the time limit of the start
     Failed --> Starting: start
     Stopped --> Updating: update
+    Failed --> Updating: update
     Updating --> Stopped: files verified, or old files kept
+    Absent --> Removing: remove
+    Stopped --> Removing: remove
+    Failed --> Removing: remove
+    Removing --> Absent: end or failure
 ```
 
-One pure function controls the states: `step(state, event) -> (state, actions)`.
+One pure function controls the states: `step(state, event, game, now) -> (state, actions)`.
 The daemon does the actions, and it sends the results as new events.
+If the state does not permit a request of the user, the function gives an error with the cause.
 
-- The daemon does not start a failed server again automatically more than three times in ten minutes.
+- Only one process can use a world. Thus, a server that is not ready in its time limit must stop before it can start again.
+- The daemon starts a server again automatically after an unexpected exit. It waits ten seconds first, and the user can stop this.
+- It does not do this more than three times in ten minutes, and not after a failed start.
+- If the user types the stop command into the console, the software does a normal stop.
+- A stop from the game itself, for example `/stop` from a player with rights, is an unexpected exit.
 - If a server does not stop in its time limit, the software asks the user. It does not stop the server by force itself.
 - When the computer stops, there is no time for a question. The daemon sends the stop command and waits as long as possible.
 
@@ -84,14 +98,20 @@ The clients send these commands. Each command is one value of a Rust `enum`:
 
 | Group | Commands |
 |---|---|
-| Servers | List, create, install, start, stop, update, remove, send a console command, read the log |
+| Games | List |
+| Servers | List, create, install, start, stop, stop by force, update, remove, send a console command, read the log, show the password |
 | Configuration | Show with sources, set a value |
 | Add-ons | List, compare with a game, start, stop, show the player steps |
 | Dependencies | List the methods, start a method |
 | Updates | Show the status, check, prepare the installation |
 
-The daemon sends events for state changes, new log lines, and progress.
-To remove a server with its worlds, the client must send the name of the server as a confirmation.
+The daemon answers each request with the number of the request. It also sends events for state changes, new log lines, and progress.
+
+- To remove a server with its worlds, the client must send the name of the server as a confirmation.
+- `gsm-core` changes the messages into JSON and back. It rejects an unknown field and a different version of the protocol.
+- `gsm-os` carries the bytes, and makes sure that only the same user can connect.
+- Only the answer to "show the password" contains a password.
+- The core removes control characters from each log line, and limits its length.
 
 ## Directories
 

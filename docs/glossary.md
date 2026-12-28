@@ -4,8 +4,10 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 
 | Term | Meaning |
 |---|---|
+| Access method | One method of an add-on to make a game server available. Cloudflared has two. |
 | Add-on | An optional component that makes a game server available through a network. |
 | ADR | Architecture decision record. A document that gives one design decision and its reasons. |
+| Allowlist | The list of the players that a game server accepts. |
 | Attestation (GitHub) | A signed statement from GitHub about the source code and the workflow of a file. |
 | Authenticode signature | A signature that tells Windows the publisher of a program. |
 | Checksum | The hash that a publisher supplies for a file. The software compares it with the hash of the download. |
@@ -38,6 +40,7 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Module | A named group of settings, for example `daemon` or `servers`. |
 | Override file | A configuration file that replaces only the values that it contains. |
 | Owner | The only developer. The owner makes the product, security, and release decisions. |
+| Placeholder | A name in braces in a game definition. The software replaces it with a value of the server. |
 | Player | A person who connects to a game server. |
 | Port forwarding | A router rule that sends the traffic of one port to one computer. |
 | Private file | A file that only its user can read. |
@@ -53,6 +56,7 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Session | A group of threads that ends with one merge into `main`. |
 | SBOM | Software bill of materials. A list of all the components in a program. |
 | Source | The origin of a configuration value: the default, or a line in an override file. |
+| Start plan | The program, the arguments, and the files for one start of a game server. |
 | Stable release | A fully tested release from `main`. |
 | Thread | One unit of work with its own branch and pull request. |
 | TUF | The Update Framework. A published standard for secure updates. |
