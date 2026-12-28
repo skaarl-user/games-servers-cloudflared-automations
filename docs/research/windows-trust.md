@@ -1,7 +1,7 @@
 # Windows trust and protection functions
 
 Date: 2026-12-28. This document is research, not a decision.
-The owner did not decide if we buy an Authenticode certificate.
+The decision of the owner about an Authenticode certificate is in [`yubikey.md`](../security/yubikey.md#release-signatures-and-authenticode).
 
 ## Two different signatures
 
