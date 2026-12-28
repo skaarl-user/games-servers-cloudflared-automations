@@ -44,9 +44,30 @@ The screenshot says that Tailscale updates itself, and that its installation nee
 
 ## Arch Linux
 
-Nobody examined the installation methods for Arch Linux at this time.
+The official `extra` repository contains these packages [3][4][5]:
+
+| Dependency | Command |
+|---|---|
+| `cloudflared` | `sudo pacman -S cloudflared` |
+| Tailscale | `sudo pacman -S tailscale` |
+| Java 25 for Minecraft | `sudo pacman -S jre25-openjdk-headless` |
+
+`pacman` verifies the package signatures. The AUR is not necessary for these dependencies.
+
+## Java on Windows 11
+
+Minecraft 26.4 needs Java 25. These methods come from a search, and nobody tested them:
+
+| Method | Command or source |
+|---|---|
+| `winget` | `winget install --id EclipseAdoptium.Temurin.25.JRE` |
+| Archive | The Adoptium download service. It supplies checksums and GPG signatures [6]. |
 
 ## Sources
 
 1. [`cloudflared` README](https://github.com/cloudflare/cloudflared/blob/master/README.md)
 2. [Tailscale on Windows with MSI](https://tailscale.com/docs/install/windows/msi)
+3. [`cloudflared`, Arch Linux](https://archlinux.org/packages/extra/x86_64/cloudflared/)
+4. [Tailscale, Arch Linux](https://www.archlinux.org/packages/extra/x86_64/tailscale)
+5. [`jre25-openjdk-headless`, Arch Linux](https://archlinux.org/packages/extra/x86_64/jre25-openjdk-headless/)
+6. [GPG verification, Adoptium](https://adoptium.net/installation/gpg-verification/)
