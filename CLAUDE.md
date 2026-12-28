@@ -248,6 +248,9 @@ The procedure is in `docs/security/yubikey.md`. These rules are permanent:
 
 ## Architecture
 
+The design is in [`docs/architecture/`](docs/architecture/README.md), the [ADRs](docs/adr/README.md), and the [threat model](docs/security/threat-model.md).
+Read the applicable parts before you write code.
+
 - Make the design modular, functional, and declarative. Use composition, not inheritance.
 - Keep the core logic pure. Put input, output, and system calls at the edges.
 - Apply YAGNI and KISS. Do not add an abstraction before a real requirement needs it.
