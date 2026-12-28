@@ -56,12 +56,12 @@ The official `extra` repository contains these packages [3][4][5]:
 
 ## Java on Windows 11
 
-Minecraft 26.4 needs Java 25. These methods come from a search, and nobody tested them:
+Minecraft 26.4 needs Java 25. Nobody tested these methods:
 
 | Method | Command or source |
 |---|---|
 | `winget` | `winget install --id EclipseAdoptium.Temurin.25.JRE` |
-| Archive | The Adoptium download service. It supplies checksums and GPG signatures [6]. |
+| Archive | The Adoptium download service. It supplies SHA-256 checksums and GPG signatures [6]. |
 
 ## Sources
 

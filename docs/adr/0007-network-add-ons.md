@@ -34,6 +34,7 @@ Put all add-ons in the crate `gsm-addons`. Each add-on has a data record and a s
 - A pure function in the core compares this table with the ports of the game. The two games use only TCP.
 - Do not supply Tailscale Funnel in the first release. It carries only TLS, and the two games do not use TLS.
 - Show Quick Tunnels as "for tests only". Offer them for TCP only after a test shows that they operate.
+- The source code of `cloudflared` accepts TCP for a Quick Tunnel, but nobody tested the Cloudflare service.
 
 ### Functions
 

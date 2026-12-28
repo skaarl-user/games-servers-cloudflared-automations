@@ -66,7 +66,8 @@ On the two systems, the game server never has administrator rights.
 
 - Our test with Java and Landlock was successful. The program could not read a file of the user or open a different port.
 - **Remaining risk on Windows:** without AppContainer, a hacked game server can read the files of the user.
-- The test used a small Java program, not the real game servers. It used kernel 6.18, not Arch Linux.
+- The real Terraria server also operated with these limits. We did not test the Minecraft server.
+- The tests used kernel 6.18, not Arch Linux.
 - The thread for `gsm-os` must make sure that the kernel of Arch Linux has Landlock on.
 - Landlock does not stop a hacked game server from sending data to the internet.
 

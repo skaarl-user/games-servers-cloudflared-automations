@@ -43,7 +43,7 @@ Use `reqwest` with `rustls` and HTTP/2. Supply a small resolver that sends each 
 ## Effects
 
 - Our test showed that all names go through our resolver, also `localhost`. A stopped resolver stops the request.
-- We did not test the connection to Quad9, because the cloud environment does not permit it.
+- The real Quad9 service answered our messages with HTTP/2 and refused HTTP/1.1.
 - Quad9 can see the names of the hosts, but not the contents.
 - This rule does not apply to other programs. The game servers, `cloudflared`, Tailscale, `winget`, and `pacman` use their own DNS settings.
 - A computer that needs a proxy for internet access cannot use the software in the first release.

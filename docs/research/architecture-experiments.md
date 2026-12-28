@@ -72,7 +72,16 @@ The test program used `reqwest` 0.13.5 with our own resolver and `hickory-proto`
 | A request to `localhost` | The query went to our resolver, and not to the operating system |
 | The resolver does not answer | The request failed. There was no other query. |
 
-We did not test the real Quad9 service or HTTP/2.
+A second program sent the same messages to the real Quad9 service through the proxy of the cloud environment:
+
+| Test | Result |
+|---|---|
+| The two addresses, HTTP/2 | Answered with status 200 |
+| HTTP/1.1 | Refused with status 505 |
+| `isitblocked.org`, the test name of Quad9 | The answer was "the name does not exist" (`NXDOMAIN`) |
+
+Thus, the software cannot easily see the difference between a blocked name and an unknown name.
+We did not test a direct connection to Quad9 without a proxy.
 
 ## Containment on Linux
 
@@ -86,7 +95,31 @@ A launcher without `unsafe` code used `landlock` 0.4.8. Then it started a Java p
 | Write in `/tmp` | Refused |
 | Open a different port | Refused |
 
-We did not test the real game servers or Arch Linux.
+The same launcher then started the real Terraria server 1.4.6.2 for Linux:
+
+| Action | Result |
+|---|---|
+| Make a world, and open port 7777 on `127.0.0.1` | Successful after 20 seconds |
+| Send `exit` to the console | The server saved the world and stopped with code 0 after 0.4 seconds |
+
+We did not test the Minecraft server, because a person must accept its agreement first. We did not test Arch Linux.
+
+## Sources of the server files
+
+| Source | Result |
+|---|---|
+| Version list of Mojang | It gives version 26.4.1 and the SHA-1 hash of its data file. We compared this hash, and it was correct. |
+| Data file of version 26.4.1 | It gives Java 25, and the address, size, and SHA-1 hash of `server.jar` |
+| Terraria archive 1.4.6.2 | 57 MB, with the servers for Windows, Linux, and macOS. The answer of the web server contains no published checksum. |
+| Adoptium service | It gives a SHA-256 hash and a signature file for each Java 25 file |
+
+## Quick Tunnel with TCP
+
+The cloud environment blocks the tunnel port 7844. Thus, we only read the source code of `cloudflared` from 2026-12-28.
+
+- A Quick Tunnel accepts an address such as `tcp://127.0.0.1:7777`. It uses the same TCP function as a permanent tunnel.
+- The local metrics address supplies the hostname at `/quicktunnel` and the status at `/ready`.
+- We do not know if the Cloudflare service carries this traffic. A test on a different computer must show this.
 
 ## Safe interfaces for Windows
 

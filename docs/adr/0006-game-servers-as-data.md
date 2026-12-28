@@ -94,7 +94,7 @@ enable-rcon = "false"
 - A new game with the same functions needs only one new file and its tests.
 - A user cannot add a game in the first release.
 - A new Terraria archive needs a new release of our software. The Steam source does not have this limit.
-- Minecraft 26.4 needs Java 25 [1]. The version list of Mojang gives the Java version for each server.
+- The data of Mojang gives the Java version for each server. Minecraft 26.4.1 needs Java 25.
 - The first release supports only the normal Minecraft server. Mods and other server types can come later.
 
 ## Sources

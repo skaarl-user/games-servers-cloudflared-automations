@@ -24,7 +24,7 @@ A Quick Tunnel is a temporary Cloudflare tunnel. The user does not need an accou
 - The hostname changes each time that the tunnel starts [4].
 - One tunnel permits a maximum of 200 requests at the same time [4].
 - All persons who have the address can connect to the service [4]. The game server thus needs a password.
-- The documentation of Quick Tunnels does not describe TCP. The prototype used it, so test this before you depend on it.
+- The documentation of Quick Tunnels does not describe TCP. The prototype used it, and the source code accepts it. Test it before you depend on it.
 
 A permanent TCP hostname needs a Cloudflare account and a domain on Cloudflare [2].
 `cloudflared` 2025.4.0 or later can read the tunnel token from a private file with `--token-file` [8].
@@ -70,7 +70,7 @@ The prototype also used these facts. Confirm them:
 
 - If a server needs a mod, the player must also have this mod. If not, the connection stops with a list of the missing mods.
 - The default port is TCP 25565 [13].
-- Version 26.4 is from 2026-12-08 [14]. It needs Java 25 [9].
+- Version 26.4 is from 2026-12-08 [14]. It needs Java 25 [9]. Version 26.4.1 is from 2026-12-17.
 - An older server cannot open a world that a newer server changed [9].
 - From version 26.3, a new server uses the allowlist by default [10].
 - The console command `stop` stops the server. Make sure in a test that it saves the world.

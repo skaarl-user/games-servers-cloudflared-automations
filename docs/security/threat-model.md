@@ -146,4 +146,4 @@ A stable release needs a check against the applicable ASVS chapters. Record each
 - Java in AppContainer.
 - The time to save a world when Windows stops.
 - A Quick Tunnel for TCP.
-- The connection to Quad9 with HTTP/2.
+- The Minecraft server with Landlock.
