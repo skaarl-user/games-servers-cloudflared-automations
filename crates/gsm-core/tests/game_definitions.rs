@@ -153,9 +153,11 @@ fn describes_terraria() {
         assert_eq!(plan.program, Program::File(path(program)));
         assert_eq!(plan.console_encoding, encoding);
         assert_eq!(plan.outgoing, Outgoing::None);
+        // This file contains the password. Thus, the test compares the hidden values.
         assert_eq!(
-            plan.files[&path("manager-config.txt")].expose(),
-            "autocreate=2\n\
+            plan.files[&path("manager-config.txt")],
+            Secret::new(
+                "autocreate=2\n\
              difficulty=0\n\
              maxplayers=8\n\
              password=tr0ub4dor\n\
@@ -165,6 +167,7 @@ fn describes_terraria() {
              upnp=0\n\
              world=worlds/world.wld\n\
              worldname=world\n"
+            )
         );
         assert_eq!(plan.memory_limit.get(), 4096);
         // Other programs can see the arguments, and a log can contain the debug output.
@@ -198,7 +201,7 @@ fn the_settings_of_the_user_are_in_the_files() {
         "maxplayers=4\n",
         "seed=not {password}\n",
     ] {
-        assert!(file.contains(line), "{file}");
+        assert!(file.contains(line), "the file does not contain {line:?}");
     }
 }
 
@@ -358,12 +361,13 @@ fn does_not_start_without_a_port_or_on_a_different_system() {
 
 #[test]
 fn a_password_cannot_add_a_line_to_a_file() {
-    for password in [
-        "hunter\nupnp=1",
-        "hunter\r\nsecure=0",
-        "hunter\\",
-        " hunter",
-        "hünter",
+    // A failure shows the name of the case, because no message can contain a password.
+    for (case, password) in [
+        ("a line end", "hunter\nupnp=1"),
+        ("a Windows line end", "hunter\r\nsecure=0"),
+        ("a backslash", "hunter\\"),
+        ("a space at the start", " hunter"),
+        ("a character that is not ASCII", "hünter"),
     ] {
         let values = Values {
             password: Some(Secret::new(password)),
@@ -371,15 +375,16 @@ fn a_password_cannot_add_a_line_to_a_file() {
         };
         let error = values
             .plan(&parse(TERRARIA), Platform::Linux)
-            .expect_err(password);
+            .expect_err(case);
         assert_eq!(
             error,
             StartError::ValueNotPermitted {
                 file: path("manager-config.txt"),
                 name: "password".to_owned()
-            }
+            },
+            "{case}"
         );
-        assert!(!format!("{error:?} {error}").contains("nter"));
+        assert!(!format!("{error:?} {error}").contains("nter"), "{case}");
     }
 }
 

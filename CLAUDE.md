@@ -289,8 +289,11 @@ Do not use workarounds, temporary hacks, or "quick wins". This includes:
 
 - Disabled checks, ignored errors, hidden failures, and weakened tests.
 - Stubs or placeholder code that you report as complete.
-- Secrets in code, logs, or commits.
+- Secrets in code, logs, or commits. This rule includes the messages of tests that fail.
 - `unsafe` code without a written safety reason, a test, and measures that contain the possible damage.
+
+If a security scanner of GitHub shows an alert, correct its cause, also in tests and scripts.
+Do not dismiss or suppress the alert. Do not change code only to hide the defect from the scanner.
 
 If the correct solution is blocked, stop that task. Tell the owner the cause and the available options.
 

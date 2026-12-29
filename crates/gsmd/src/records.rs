@@ -112,10 +112,11 @@ mod tests {
     #[test]
     fn each_password_is_different_and_readable() {
         let passwords = [(); 100].map(|()| random_password().unwrap());
+        // No failure message shows a password.
         for (index, password) in passwords.iter().enumerate() {
             let text = password.expose();
-            assert_eq!(text.len(), 17, "{text}");
-            assert!(!text.contains(['l', 'o', '0', '1']), "{text}");
+            assert_eq!(text.len(), 17);
+            assert!(!text.contains(['l', 'o', '0', '1']));
             assert!(!passwords[..index].contains(password));
         }
         let all: std::collections::BTreeSet<_> = ALPHABET.iter().collect();
