@@ -35,12 +35,14 @@ $gsm = "$env:ProgramFiles\gsm\gsm.exe"
 $servers = "$env:LOCALAPPDATA\gsm\servers"
 
 # Starts a command of the software. The output must contain each expected text.
-function Invoke-Gsm([string] $Command, [string[]] $Expected = @(), [switch] $Refused) {
+# The log of the build is public. Thus, use -Secret for a command that shows a password.
+function Invoke-Gsm([string] $Command, [string[]] $Expected = @(), [switch] $Refused, [switch] $Secret) {
   Write-Host "> gsm $Command"
   # The error output of a program must not stop this script.
   $output = & { $ErrorActionPreference = 'Continue'; & $gsm ($Command -split ' ') 2>&1 } | Out-String
   $code = $LASTEXITCODE
-  Write-Host $output.TrimEnd()
+  # A command that fails shows an error, and not the password.
+  if ($Secret -and $code -eq 0) { Write-Host '(The output is a secret.)' } else { Write-Host $output.TrimEnd() }
   if (($code -ne 0) -ne $Refused) {
     Get-Content "$env:LOCALAPPDATA\gsm\state\daemon.log" -Tail 50 -ErrorAction Ignore | Write-Host
     throw "The server test failed: ``gsm $Command`` gives the exit code $code."
@@ -133,7 +135,7 @@ Invoke-Installer '/i' (Get-VerifiedFile `
 Invoke-Gsm 'config set servers.pals.settings.world_size small'
 Invoke-Gsm 'start pals' 'localhost:7777', 'gsm password pals'
 Invoke-Gsm 'console pals playing' 'No players connected'
-Invoke-Gsm 'password pals'
+Invoke-Gsm 'password pals' -Secret
 Invoke-Gsm 'list' 'operating', 'stopped'
 # The stop of the daemon also stops the server.
 Invoke-Gsm 'daemon stop' 'The daemon stopped'

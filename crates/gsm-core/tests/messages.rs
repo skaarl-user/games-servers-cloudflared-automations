@@ -331,11 +331,12 @@ fn check_strict<T: Message + PartialEq + std::fmt::Debug>(messages: Vec<T>) {
 
         let changed = with_unknown_field(&json(&message));
         assert!(changed.len() >= 2, "{message:?}");
-        for value in changed {
+        // The JSON text can contain a password, but the debug output hides it.
+        for (index, value) in changed.iter().enumerate() {
             let result = decode::<T>(value.to_string().as_bytes());
             assert!(
                 matches!(result, Err(DecodeError::NotPermitted(_))),
-                "{value}"
+                "change {index} of {message:?}"
             );
         }
     }
