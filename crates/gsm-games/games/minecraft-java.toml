@@ -10,10 +10,22 @@ outgoing = "https"
 agreement = { name = "Minecraft End User License Agreement", url = "https://aka.ms/MinecraftEULA" }
 
 # All versions accept `nogui`, but old versions do not know `--nogui`.
+# On Windows, Java writes its output in the old encoding of the system language, but the software reads UTF-8.
+# Java 8 and 17 use the options with `sun` and `file`. Later versions use `stdout.encoding` and `stderr.encoding`.
 [start.windows]
 runtime = "java"
 program = "{java}"
-args = ["-Xmx{memory_mib}M", "-jar", "server.jar", "nogui"]
+args = [
+    "-Xmx{memory_mib}M",
+    "-Dfile.encoding=UTF-8",
+    "-Dstdout.encoding=UTF-8",
+    "-Dsun.stdout.encoding=UTF-8",
+    "-Dstderr.encoding=UTF-8",
+    "-Dsun.stderr.encoding=UTF-8",
+    "-jar",
+    "server.jar",
+    "nogui",
+]
 
 [start.linux]
 runtime = "java"
@@ -25,6 +37,56 @@ id = "game"
 protocol = "tcp"
 default = 25565
 
+[[settings]]
+id = "max_players"
+name = "Maximum number of players"
+value = { kind = "number", min = 1, max = 1000, default = 20 }
+
+# Old versions read only the numbers. New versions also accept the names.
+[[settings]]
+id = "difficulty"
+name = "Difficulty"
+
+[settings.value]
+kind = "choice"
+default = "easy"
+choices = [
+    { id = "peaceful", value = "0" },
+    { id = "easy", value = "1" },
+    { id = "normal", value = "2" },
+    { id = "hard", value = "3" },
+]
+
+[[settings]]
+id = "game_mode"
+name = "Game mode of new players"
+
+[settings.value]
+kind = "choice"
+default = "survival"
+choices = [
+    { id = "survival", value = "0" },
+    { id = "creative", value = "1" },
+    { id = "adventure", value = "2" },
+]
+
+[[settings]]
+id = "description"
+name = "Description in the server list of the players"
+value = { kind = "text", max_characters = 59, default = "A Minecraft Server" }
+
+# Old versions stop with an error if the number is higher than 15.
+[[settings]]
+id = "view_distance"
+name = "View distance in chunks"
+value = { kind = "number", min = 3, max = 15, default = 10 }
+
+[[settings]]
+id = "seed"
+name = "Seed of the world"
+new_world_only = true
+value = { kind = "text", max_characters = 64, default = "" }
+
 # The software writes this file only after the user accepted the agreement.
 [files."eula.txt"]
 format = "properties"
@@ -34,14 +96,20 @@ values = { eula = "true" }
 format = "properties"
 
 [files."server.properties".values]
+difficulty = "{settings.difficulty}"
 enable-query = "false"
 enable-rcon = "false"
 enforce-whitelist = "true"
+gamemode = "{settings.game_mode}"
 level-name = "world"
+level-seed = "{settings.seed}"
 management-server-enabled = "false"
+max-players = "{settings.max_players}"
+motd = "{settings.description}"
 online-mode = "true"
 server-ip = "127.0.0.1"
 server-port = "{ports.game}"
+view-distance = "{settings.view_distance}"
 white-list = "true"
 
 # These versions examine the accounts of the players with an old service of Mojang. This service does not operate now,

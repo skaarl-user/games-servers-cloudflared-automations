@@ -1,6 +1,6 @@
 # 0001: Process model and privileged component
 
-- Status: Accepted by the owner on 2026-12-28
+- Status: Accepted by the owner on 2026-12-28. Changed in Session 6: the lock and the end of the session.
 - Date: 2026-12-28
 
 ## Context
@@ -46,9 +46,21 @@ Use five programs on Windows and four on Linux:
 ### Daemon
 
 - The GUI or the command line starts the daemon if it does not operate.
-- The daemon stops when no server operates and no client is connected.
+- The daemon stops when no server operates and no client is connected. It waits ten seconds first, because the next command often comes soon.
+- Only one daemon operates for each user. The name of the pipe or a lock on the socket makes sure of this.
+- `gsm-launcher` keeps a lock on the server directory while the game server operates. After a failure, a new daemon thus cannot use the same world too early.
 - On Linux, a `systemd` user service can start the daemon. With lingering, it operates without a signed-in user.
 - On Windows, the daemon operates only while the user is signed in.
+
+### End of the session
+
+When Windows stops or the user signs out, Windows sends a message to each window. The daemon has a hidden window that receives it.
+It then sends the stop command to all servers, and waits until they saved their worlds.
+
+- Windows gives approximately five seconds to a program without a visible window [4]. Then it stops the program.
+- A visible window can ask for more time, and the user sees the reason. Session 7 must examine this for the GUI.
+- Windows Installer uses the same message before it replaces a file. Thus, an update also saves the worlds.
+- On Linux, `systemd` sends a stop signal, and the daemon does the same actions. The time limit is a setting of `systemd`.
 
 ### Local protocol
 
@@ -78,10 +90,13 @@ On Linux, `pacman` does the updates. The software shows firewall instructions, a
   When the launcher ends, Windows stops all programs of this server. A server without a daemon would be open and without control.
 - If the daemon fails on Linux, `systemd` sends a normal stop signal to the game servers.
 - Headless use is feasible on the two systems. On Windows, it needs a signed-in user.
-- We must test the time that Windows gives to save a world at shutdown.
+- The time at the end of a Windows session is short. On Linux, the small worlds of our tests were saved in approximately one second.
+  A large world can need more time, and the user can then lose the last changes. Thus, tell the user to stop the servers first.
+- We tested the end of the session with a real Minecraft server only in Wine. The test on real Windows is necessary before the first release.
 
 ## Sources
 
 1. [Administrator protection, Microsoft](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/administrator-protection)
 2. [Administrator protection for developers, Microsoft](https://blogs.windows.com/windowsdeveloper/2025/05/19/enhance-your-application-security-with-administrator-protection/)
 3. [Named pipe security, Microsoft](https://learn.microsoft.com/en-ie/Windows/Win32/ipc/named-pipe-security-and-access-rights)
+4. [Shutdown changes for Windows Vista, Microsoft](https://learn.microsoft.com/en-us/windows/win32/shutdown/shutdown-changes-for-windows-vista)

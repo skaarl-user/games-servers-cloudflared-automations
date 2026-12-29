@@ -221,7 +221,7 @@ mod tests {
         Port {
             id: id.to_owned(),
             protocol,
-            default: 7777,
+            default: 7777.try_into().unwrap(),
         }
     }
 

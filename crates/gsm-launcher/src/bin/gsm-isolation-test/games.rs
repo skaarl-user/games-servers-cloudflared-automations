@@ -262,6 +262,7 @@ impl Game {
                 platform: PLATFORM,
                 version,
                 memory: MemoryMib::try_from(1024)?,
+                settings: &BTreeMap::new(),
                 ports: &ports.collect(),
                 password: Some(&Secret::new("isolation-test".to_owned())),
                 agreement_accepted: true,
@@ -281,8 +282,7 @@ impl Game {
             readable: Vec::new(),
             port,
             outgoing: plan.outgoing,
-            // Java needs more memory than its heap.
-            memory: MemoryMib::try_from(2048)?,
+            memory: plan.memory_limit,
             console_encoding: plan.console_encoding,
             stop: Stop {
                 command: definition.stop.console.clone(),

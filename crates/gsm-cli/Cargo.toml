@@ -13,9 +13,17 @@ publish.workspace = true
 name = "gsm"
 path = "src/main.rs"
 
+# This test is also the program of its game server. Thus, it has its own `main` function.
+[[test]]
+name = "servers"
+harness = false
+
 [dependencies]
 clap.workspace = true
 gsm-core.workspace = true
+gsm-os.workspace = true
+tokio.workspace = true
+toml.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

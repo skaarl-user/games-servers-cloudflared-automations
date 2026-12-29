@@ -43,7 +43,7 @@ These commands operate in the container:
 | Command | Result |
 |---|---|
 | `cargo run --package gsm-cli -- --version` | Builds and starts `gsm` |
-| `cargo test` | Does all tests |
+| `cargo build --workspace && cargo test --workspace` | Does all tests. The test of `gsm-cli` starts the daemon and the launcher, so build them first. |
 | `scripts/check.sh` | Does all checks |
 | `scripts/check.sh lint test` | Does only the named checks |
 

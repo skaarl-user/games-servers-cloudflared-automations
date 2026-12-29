@@ -37,7 +37,7 @@ One thread, because all other work depends on it.
 | `.github/workflows/rc.yml`, `.github/workflows/release.yml` | The two workflows. Later sessions add jobs. |
 | `crates/gsm-core/src/config/` | The configuration layers |
 | `crates/gsm-cli/` | The commands `gsm --version` and `gsm config show --sources` |
-| `packaging/windows/` | A small `.msi` that contains only `gsm` |
+| `packaging/windows/` | A small `.msi` that contains only `gsm`. Session 6 adds the daemon and the launcher. |
 
 The small `.msi` is an early test. It shows if Smart App Control blocks our files on the computer of the user.
 If it does, the owner can decide about a certificate before we build the full product.
@@ -73,20 +73,20 @@ Session 3 makes `crates/gsm-core/src/lib.rs` with one line for each planned modu
 
 One thread: `crates/gsmd/` and `crates/gsm-cli/`.
 
-The crate `gsm-games` needs this work from the daemon:
+The [user guide](../command-line.md) shows the commands. The session is complete when a person can install, start, use, stop, and update the two servers from the command line.
 
-- Save the list of the installed files after each installation, and verify the files before each start.
-- Make a backup before each update. If the backup fails, stop the update.
-- Show a clear warning before the installation of a version with `unchecked-allowlist`. The list of the versions must contain the access method.
-- Show the Minecraft agreement, and write the approval only after the user gives it.
-- Add the messages for the backups to the local protocol.
-- Add the game settings, such as the number of players and the difficulty. The software replaces `server.properties` before each start.
-- Set the memory limit of the isolation higher than the `-Xmx` value of Java.
-- Delete the leftover downloads at the start of the daemon.
-- Find the character encoding of the console output of Java on Windows.
+- The automatic test starts the real three programs with an artificial game server, on Linux.
+- `rc.yml` installs the `.msi`, and does the same work with the real servers of Minecraft and Terraria. The owner then tests this build.
 
-The session is complete when a person can install, start, use, stop, and update the two servers from the command line.
-Test this in the container. The owner tests it on Windows with a build from `rc.yml`.
+This work stays for later sessions:
+
+| Work | Session |
+|---|---|
+| Show the agreement and the warning for old Minecraft versions in the GUI. `VersionSummary` contains the access method. | 7 |
+| Ask Windows for more time to save the worlds. Only a program with a visible window can do this ([ADR 0001](../adr/0001-process-model.md#end-of-the-session)). | 7 |
+| Answer the messages for the add-ons. The daemon refuses them now. | 7 |
+| Answer the messages for the updates. The daemon refuses them now. | 8 |
+| Use the setting `start_with_system`, and supply the `systemd` user service | 9 |
 
 ## Session 7: GUI and Cloudflared
 

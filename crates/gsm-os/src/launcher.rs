@@ -4,7 +4,9 @@
 
 use std::{
     borrow::Cow,
+    fs::{File, TryLockError},
     io::{self, BufRead, PipeWriter, Write},
+    path::Path,
     sync::{Arc, Mutex, PoisonError},
     time::Duration,
 };
@@ -13,7 +15,7 @@ use gsm_core::game::ConsoleEncoding;
 
 use crate::{
     isolation::{
-        attempt,
+        LOCK, attempt,
         plan::{Plan, Report},
     },
     relay,
@@ -47,16 +49,26 @@ impl Task {
     ///
     /// Returns an error if the isolation is not correct. Stop the program then.
     pub fn examine_isolation(self) -> io::Result<Ready> {
-        let report = self.isolate();
+        // Two game servers in one directory would damage the world.
+        let lock = lock(&self.0.directory);
+        let report = match &lock {
+            Ok(_) => self.isolate(),
+            Err(TryLockError::WouldBlock) => Report::InUse,
+            Err(TryLockError::Error(error)) => Report::NotAvailable {
+                cause: format!("the server directory cannot be locked: {error}"),
+            },
+        };
         let mut line = serde_json::to_vec(&report)?;
         line.push(b'\n');
         let mut output = io::stdout().lock();
         output.write_all(&line)?;
         output.flush()?;
-        if report == Report::Confirmed {
-            Ok(Ready(self.0))
-        } else {
-            Err(io::Error::other("the isolation is not correct"))
+        match (report, lock) {
+            (Report::Confirmed, Ok(lock)) => Ok(Ready {
+                plan: self.0,
+                _lock: lock,
+            }),
+            _ => Err(io::Error::other("the isolation is not correct")),
         }
     }
 
@@ -74,9 +86,26 @@ impl Task {
     }
 }
 
+/// Locks the server directory. The operating system removes the lock when the launcher ends.
+fn lock(directory: &Path) -> Result<File, TryLockError> {
+    let mut options = File::options();
+    let file = options
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(directory.join(LOCK))
+        .map_err(TryLockError::Error)?;
+    file.try_lock()?;
+    Ok(file)
+}
+
 /// The proof that the isolation is correct. Only [`Task::examine_isolation`] makes this value.
 #[derive(Debug)]
-pub struct Ready(Plan);
+pub struct Ready {
+    plan: Plan,
+    _lock: File,
+}
 
 impl Ready {
     /// Starts the game server in the isolation of the launcher.
@@ -88,12 +117,12 @@ impl Ready {
         let (input, console) = io::pipe()?;
         let console = Console {
             input: Arc::new(Mutex::new(console)),
-            encoding: self.0.console_encoding,
-            stop_command: format!("{}\n", self.0.stop.command.as_str()),
-            time_limit: self.0.stop.time_limit,
+            encoding: self.plan.console_encoding,
+            stop_command: format!("{}\n", self.plan.stop.command.as_str()),
+            time_limit: self.plan.stop.time_limit,
         };
         Ok(Server {
-            process: start(&self.0, input)?,
+            process: start(&self.plan, input)?,
             console,
         })
     }
@@ -104,7 +133,7 @@ impl Ready {
     ///
     /// Returns the error of the connection to the daemon.
     pub async fn carry_traffic(&self) -> io::Result<()> {
-        relay::run_in_isolation(self.0.relay.clone(), self.0.port).await
+        relay::run_in_isolation(self.plan.relay.clone(), self.plan.port).await
     }
 }
 
@@ -127,8 +156,7 @@ fn start(plan: &Plan, input: io::PipeReader) -> io::Result<ServerProcess> {
         directory: &plan.directory,
         input: input.into(),
         output: io::stdout().as_handle().try_clone_to_owned()?,
-        // The game server gets the isolation of the launcher, and it cannot start a different program.
-        isolation: None,
+        kind: crate::system::Kind::GameServer,
     }
     .start()
 }
@@ -242,6 +270,7 @@ mod tests {
     use std::io::Read;
 
     use super::*;
+    use crate::{isolation::is_in_use, server_directory::ServerDirectory};
 
     fn console(encoding: ConsoleEncoding) -> (Console, io::PipeReader) {
         let (reader, writer) = io::pipe().unwrap();
@@ -287,6 +316,20 @@ mod tests {
         drop(reader);
         console.copy_from(&b"say hello\n"[..]);
         console.stop_server();
+    }
+
+    #[test]
+    fn only_one_launcher_uses_a_server_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = ServerDirectory::open(root.path()).unwrap();
+        assert!(!is_in_use(&directory).unwrap());
+        let first = lock(root.path()).unwrap();
+        assert!(is_in_use(&directory).unwrap());
+        assert!(matches!(lock(root.path()), Err(TryLockError::WouldBlock)));
+        drop(first);
+        // The file stays, but only the lock is important.
+        assert!(!is_in_use(&directory).unwrap());
+        assert!(lock(root.path()).is_ok());
     }
 
     #[test]

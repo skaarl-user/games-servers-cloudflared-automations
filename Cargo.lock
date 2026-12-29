@@ -469,7 +469,10 @@ version = "0.1.0-rc"
 dependencies = [
  "clap",
  "gsm-core",
+ "gsm-os",
  "tempfile",
+ "tokio",
+ "toml",
 ]
 
 [[package]]
@@ -558,6 +561,21 @@ dependencies = [
  "thiserror",
  "tokio",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "gsmd"
+version = "0.1.0-rc"
+dependencies = [
+ "aws-lc-rs",
+ "gsm-core",
+ "gsm-deps",
+ "gsm-games",
+ "gsm-net",
+ "gsm-os",
+ "tempfile",
+ "tokio",
+ "toml",
 ]
 
 [[package]]

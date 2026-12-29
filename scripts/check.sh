@@ -38,7 +38,9 @@ check_unsafe() {
   return "$missing"
 }
 
+# The test of `gsm-cli` starts the daemon and the launcher. Cargo does not build them for the test of a different crate.
 check_test() {
+  cargo build --locked --workspace --all-features
   cargo test --locked --workspace --all-features
 }
 

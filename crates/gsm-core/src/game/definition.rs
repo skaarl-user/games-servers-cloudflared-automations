@@ -5,8 +5,12 @@ use std::{
 
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::{Placeholder, RelativePath, Template, Version, properties::PropertyName};
-use crate::{addon::Protocol, config::GameId, text::ConsoleLine};
+use super::{Placeholder, RelativePath, Setting, Template, Version, properties::PropertyName};
+use crate::{
+    addon::Protocol,
+    config::{GameId, PlayerPort},
+    text::ConsoleLine,
+};
 
 /// The description of one game (ADR 0006).
 ///
@@ -38,6 +42,8 @@ pub struct GameDefinition {
     pub agreement: Option<Agreement>,
     /// The ports for the players.
     pub ports: Vec<Port>,
+    /// The settings that the user can change, in the order for the user.
+    pub settings: Vec<Setting>,
     /// The files that the software writes before each start.
     pub files: BTreeMap<RelativePath, ServerFile>,
     /// The differences of some versions. If two rules have the same value, the last one wins.
@@ -149,14 +155,21 @@ pub struct Stop {
 }
 
 /// The condition that shows that a server operates.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ready {
-    /// The server is ready when it listens on this port.
-    pub port: String,
+    /// The server is ready when it listens on this port. The players connect to the same port.
+    pub port: Port,
     /// The time limit. After this time, the start is a failure.
-    #[serde(rename = "timeout_seconds", deserialize_with = "seconds")]
     pub timeout: Duration,
+}
+
+/// The same condition with the name of the port in the definition.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawReady {
+    port: String,
+    #[serde(rename = "timeout_seconds", deserialize_with = "seconds")]
+    timeout: Duration,
 }
 
 /// The method that keeps strangers out of a server.
@@ -203,7 +216,7 @@ pub struct Port {
     /// The protocol of the traffic.
     pub protocol: Protocol,
     /// The port number that the players use normally.
-    pub default: u16,
+    pub default: PlayerPort,
 }
 
 /// The differences of some versions of a game, for example the correction of a security defect.
@@ -264,13 +277,15 @@ struct RawDefinition {
     source: Source,
     start: BTreeMap<Platform, Start>,
     stop: Stop,
-    ready: Ready,
+    ready: RawReady,
     backup: Vec<RelativePath>,
     access: AccessControl,
     #[serde(default)]
     outgoing: Outgoing,
     agreement: Option<Agreement>,
     ports: Vec<Port>,
+    #[serde(default)]
+    settings: Vec<Setting>,
     #[serde(default)]
     files: BTreeMap<RelativePath, ServerFile>,
     #[serde(default)]
@@ -282,18 +297,23 @@ impl TryFrom<RawDefinition> for GameDefinition {
 
     fn try_from(raw: RawDefinition) -> Result<Self, Self::Error> {
         raw.check()?;
+        let ready = Ready {
+            port: raw.port(&raw.ready.port)?.clone(),
+            timeout: raw.ready.timeout,
+        };
         Ok(Self {
             id: raw.id,
             name: raw.name,
             source: raw.source,
             start: raw.start,
             stop: raw.stop,
-            ready: raw.ready,
+            ready,
             backup: raw.backup,
             access: raw.access,
             outgoing: raw.outgoing,
             agreement: raw.agreement,
             ports: raw.ports,
+            settings: raw.settings,
             files: raw.files,
             versions: raw.versions,
         })
@@ -301,6 +321,12 @@ impl TryFrom<RawDefinition> for GameDefinition {
 }
 
 impl GameDefinition {
+    /// The port to which the players connect.
+    #[must_use]
+    pub fn player_port(&self) -> &Port {
+        &self.ready.port
+    }
+
     /// The method that keeps strangers out of a server with this version.
     #[must_use]
     pub fn access_of(&self, version: &Version) -> AccessControl {
@@ -339,6 +365,7 @@ impl RawDefinition {
         }
         self.check_versions()?;
         self.check_ports()?;
+        self.check_settings()?;
         self.check_password()
     }
 
@@ -363,7 +390,7 @@ impl RawDefinition {
             for (path, file) in &rule.files {
                 let is_safe = match (self.files.get(path), file) {
                     (None, _) => true,
-                    // The port and the password must stay.
+                    // The port, the password, and the settings must stay.
                     (
                         Some(ServerFile::Properties { values: old }),
                         ServerFile::Properties { values: new },
@@ -388,24 +415,47 @@ impl RawDefinition {
         if ids.len() != self.ports.len() {
             return Err("two ports have the same `id`".to_owned());
         }
-        if self.ports.iter().any(|port| port.default == 0) {
-            return Err("0 is not a port number".to_owned());
+        for placeholder in self.placeholders() {
+            if let Placeholder::Port(id) = placeholder {
+                self.port(id)?;
+            }
         }
-        let used = self
-            .args()
-            .chain(self.file_templates())
-            .flat_map(Template::placeholders)
+        Ok(())
+    }
+
+    fn port(&self, id: &str) -> Result<&Port, String> {
+        let mut ports = self.ports.iter();
+        ports
+            .find(|port| port.id == id)
+            .ok_or_else(|| format!("there is no port with the `id` `{id}`"))
+    }
+
+    fn check_settings(&self) -> Result<(), String> {
+        let is_setting = |placeholder: &Placeholder| matches!(placeholder, Placeholder::Setting(_));
+        if self.args().flat_map(Template::placeholders).any(is_setting) {
+            return Err(
+                "`args` contains a setting. The program could read the value as an option"
+                    .to_owned(),
+            );
+        }
+        let ids: BTreeSet<_> = self.settings.iter().map(|setting| &setting.id).collect();
+        if ids.len() != self.settings.len() {
+            return Err("two settings have the same `id`".to_owned());
+        }
+        let used: BTreeSet<_> = self
+            .placeholders()
             .filter_map(|placeholder| match placeholder {
-                Placeholder::Port(id) => Some(id),
-                Placeholder::MemoryMib | Placeholder::Password => None,
-            });
-        match used
-            .chain([&self.ready.port])
-            .find(|id| !ids.contains(id.as_str()))
-        {
-            Some(id) => Err(format!("there is no port with the `id` `{id}`")),
-            None => Ok(()),
+                Placeholder::Setting(id) => Some(id),
+                _ => None,
+            })
+            .collect();
+        if let Some(id) = used.difference(&ids).next() {
+            return Err(format!("there is no setting with the `id` `{id}`"));
         }
+        if let Some(id) = ids.difference(&used).next() {
+            return Err(format!("no file contains the setting `{id}`"));
+        }
+        self.settings.iter().try_for_each(Setting::check)
     }
 
     fn check_password(&self) -> Result<(), String> {
@@ -434,6 +484,11 @@ impl RawDefinition {
             }
             _ => Ok(()),
         }
+    }
+
+    fn placeholders(&self) -> impl Iterator<Item = &Placeholder> {
+        let templates = self.args().chain(self.file_templates());
+        templates.flat_map(Template::placeholders)
     }
 
     fn args(&self) -> impl Iterator<Item = &Template> {

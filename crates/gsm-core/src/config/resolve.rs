@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, fmt, fmt::Write as _};
+use std::{collections::BTreeMap, fmt};
 
 use serde::Deserialize;
 use toml::{
@@ -10,8 +10,9 @@ use super::{
     Config, ConfigError, Key,
     key::{insert, leaves},
     place::Place,
-    settings::{PartialConfig, complete},
+    settings::{PartialConfig, Problem, complete},
 };
+use crate::game::GameDefinition;
 
 /// A configuration directory. A later layer replaces the values of an earlier layer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -88,38 +89,20 @@ impl Resolved {
     pub fn entries(&self) -> &[Entry] {
         &self.entries
     }
-
-    /// Writes the configuration in the TOML format.
-    ///
-    /// With `sources`, a comment after each value shows its source.
-    #[must_use]
-    pub fn to_toml(&self, sources: bool) -> String {
-        let mut tables: BTreeMap<&[String], Vec<String>> = BTreeMap::new();
-        for entry in &self.entries {
-            let (table, name) = entry.key.split_last();
-            let mut line = format!("{name} = {}", entry.value);
-            if sources {
-                // A write to a `String` cannot fail.
-                let _ = write!(line, "  # {}", entry.source);
-            }
-            tables.entry(table).or_default().push(line);
-        }
-        tables
-            .into_iter()
-            .map(|(table, lines)| format!("[{}]\n{}\n", table.join("."), lines.join("\n")))
-            .collect::<Vec<_>>()
-            .join("\n")
-    }
 }
 
 /// Combines the defaults with the override files.
 ///
 /// The function sorts the files. Thus, the caller can supply them in any order.
+/// `games` supplies the settings of each game and their defaults.
 ///
 /// # Errors
 ///
 /// Returns all errors that it found in the files. The software must not start a game server then.
-pub fn resolve(files: Vec<SourceFile>) -> Result<Resolved, Vec<ConfigError>> {
+pub fn resolve(
+    files: Vec<SourceFile>,
+    games: &[GameDefinition],
+) -> Result<Resolved, Vec<ConfigError>> {
     let mut errors = Vec::new();
     let mut placed = Vec::new();
     for file in files {
@@ -140,7 +123,7 @@ pub fn resolve(files: Vec<SourceFile>) -> Result<Resolved, Vec<ConfigError>> {
         }
     }
     if errors.is_empty() {
-        finish(&values)
+        finish(&values, games)
     } else {
         Err(errors)
     }
@@ -183,17 +166,20 @@ fn read(file: &SourceFile, table: &Key) -> Result<Vec<Entry>, Vec<ConfigError>> 
 }
 
 /// Makes the final configuration from the values of all files.
-fn finish(values: &BTreeMap<Key, Entry>) -> Result<Resolved, Vec<ConfigError>> {
+fn finish(
+    values: &BTreeMap<Key, Entry>,
+    games: &[GameDefinition],
+) -> Result<Resolved, Vec<ConfigError>> {
     let mut table = Table::new();
     for entry in values.values() {
         insert(&mut table, entry.key.segments(), entry.value.clone());
     }
     let partial = PartialConfig::deserialize(table)
         .map_err(|error| vec![general_error(error.message().to_owned())])?;
-    let config = complete(partial).map_err(|missing| {
-        missing
-            .into_iter()
-            .map(|key| missing_error(Key::new(key.into()), values))
+    let config = complete(partial, games).map_err(|problems| {
+        let problems = problems.into_iter();
+        problems
+            .map(|problem| locate(problem, values))
             .collect::<Vec<_>>()
     })?;
 
@@ -261,28 +247,47 @@ fn file_error(file: &SourceFile, message: String) -> ConfigError {
     }
 }
 
-/// Names the last file that sets a value in the same table, because no file sets the missing value.
-fn missing_error(key: Key, values: &BTreeMap<Key, Entry>) -> ConfigError {
-    let (table, _) = key.split_last();
-    let file = values
-        .values()
-        .rev()
-        .filter(|entry| entry.key.segments().starts_with(table))
-        .find_map(|entry| match &entry.source {
-            Source::File { path, .. } => Some(path.clone()),
-            Source::Default => None,
-        });
+/// Finds the location of a problem.
+///
+/// If no file sets the value, the location is the last file that sets a value in the same table.
+fn locate(problem: Problem, values: &BTreeMap<Key, Entry>) -> ConfigError {
+    let key = Key::new(problem.key);
+    let source = |entry: &Entry| match &entry.source {
+        Source::File { path, line } => Some((path.clone(), *line)),
+        Source::Default => None,
+    };
+    let (file, line) = if let Some((file, line)) = values.get(&key).and_then(source) {
+        (Some(file), Some(line))
+    } else {
+        let (table, _) = key.split_last();
+        let mut others = values
+            .values()
+            .rev()
+            .filter(|entry| entry.key.segments().starts_with(table));
+        (others.find_map(source).map(|(file, _)| file), None)
+    };
     ConfigError {
         file,
+        line,
         key: Some(key),
-        ..general_error("this value is necessary, but no file sets it".to_owned())
+        message: problem.message,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{Access, AddOn, Channel, Dns, LogLevel};
+    use crate::config::{Access, AddOn, Channel, Dns, LogLevel, SettingValue};
+    use crate::message::ConfigEntry;
+
+    /// The two games of the first release.
+    fn resolve(files: Vec<SourceFile>) -> Result<Resolved, Vec<ConfigError>> {
+        let games = [
+            include_str!("../../../gsm-games/games/minecraft-java.toml"),
+            include_str!("../../../gsm-games/games/terraria.toml"),
+        ];
+        super::resolve(files, &games.map(|game| toml::from_str(game).unwrap()))
+    }
 
     fn file(layer: Layer, relative_path: &str, text: &str) -> SourceFile {
         SourceFile {
@@ -415,7 +420,55 @@ mod tests {
             resolve(vec![user("servers.d/a.d/50-gui.conf", "game = 'terraria'")]).unwrap();
         let server = resolved.config().servers.values().next().unwrap();
         assert_eq!(server.access, Access::ThisComputer);
-        assert_eq!(source(&resolved, "servers.a.memory_mib"), "default");
+        assert_eq!(server.port.get(), 7777);
+        for key in ["memory_mib", "port", "settings.max_players"] {
+            assert_eq!(source(&resolved, &format!("servers.a.{key}")), "default");
+        }
+    }
+
+    #[test]
+    fn a_file_replaces_one_setting_of_the_game() {
+        let resolved = resolve(vec![
+            user(
+                "servers.d/a.d/50-gui.conf",
+                "game = 'terraria'\nport = 7000",
+            ),
+            user("servers.d/a.d/60-b.conf", "\n[settings]\nmax_players = 3"),
+        ])
+        .unwrap();
+        let server = resolved.config().servers.values().next().unwrap();
+        assert_eq!(server.port.get(), 7000);
+        let id = "max_players".to_owned().try_into().unwrap();
+        assert_eq!(server.settings[&id], SettingValue::Number(3));
+        assert_eq!(
+            source(&resolved, "servers.a.settings.max_players"),
+            "User/servers.d/a.d/60-b.conf:3"
+        );
+        assert_eq!(
+            source(&resolved, "servers.a.settings.world_size"),
+            "default"
+        );
+    }
+
+    #[test]
+    fn rejects_a_setting_that_the_game_does_not_permit() {
+        let messages = errors(vec![
+            user(
+                "servers.d/a.d/50-gui.conf",
+                "game = 'terraria'\n[settings]\nmax_players = 0\nview_distance = 8\nworld_size = 'huge'",
+            ),
+            user("servers.d/b.d/50-gui.conf", "\ngame = 'tetris'"),
+        ]);
+        let starts = [
+            "User/servers.d/a.d/50-gui.conf:3: `servers.a.settings.max_players`: ",
+            "User/servers.d/a.d/50-gui.conf:4: `servers.a.settings.view_distance`: ",
+            "User/servers.d/a.d/50-gui.conf:5: `servers.a.settings.world_size`: ",
+            "User/servers.d/b.d/50-gui.conf:2: `servers.b.game`: the software does not know the game `tetris`",
+        ];
+        assert_eq!(messages.len(), starts.len(), "{messages:?}");
+        for (message, start) in messages.iter().zip(starts) {
+            assert!(message.starts_with(start), "{message}");
+        }
     }
 
     #[test]
@@ -523,8 +576,9 @@ mod tests {
     fn writes_the_values_and_their_sources() {
         let resolved =
             resolve(vec![user("servers.d/a.d/50-gui.conf", "game = 'terraria'")]).unwrap();
+        let entries: Vec<_> = resolved.entries().iter().map(ConfigEntry::from).collect();
         assert_eq!(
-            resolved.to_toml(true),
+            ConfigEntry::to_toml(&entries, true),
             "\
 [addons]
 selected = [\"cloudflared\"]  # default
@@ -540,13 +594,20 @@ dns = \"quad9\"  # default
 access = \"this-computer\"  # default
 game = \"terraria\"  # User/servers.d/a.d/50-gui.conf:1
 memory_mib = 2048  # default
+port = 7777  # default
+
+[servers.a.settings]
+difficulty = \"classic\"  # default
+max_players = 8  # default
+seed = \"\"  # default
+world_size = \"medium\"  # default
 
 [updates]
 channel = \"stable\"  # default
 "
         );
-        assert!(!resolved.to_toml(false).contains('#'));
-        let parsed: Table = resolved.to_toml(true).parse().unwrap();
+        assert!(!ConfigEntry::to_toml(&entries, false).contains('#'));
+        let parsed: Table = ConfigEntry::to_toml(&entries, true).parse().unwrap();
         assert_eq!(parsed, Table::try_from(resolved.config()).unwrap());
     }
 }

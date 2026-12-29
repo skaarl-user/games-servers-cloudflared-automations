@@ -1,4 +1,4 @@
-//! Reads the override files from the two configuration directories.
+//! Reads the override files from the two configuration directories, and changes the files of the clients.
 //!
 //! The rules for the paths and the values are in `gsm_core::config`.
 
@@ -10,10 +10,17 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use gsm_core::config::{Layer, SourceFile, is_override_file};
+use gsm_core::{
+    config::{
+        ClientValue, ConfigError, Layer, Resolved, ServerName, SourceFile, is_override_file,
+        resolve,
+    },
+    game::GameDefinition,
+};
+use gsm_os::private;
 
-/// The working name of the product in the paths.
-const PRODUCT: &str = "gsm";
+use crate::directories::{PRODUCT, absolute, no_directory};
+
 /// A configuration file is small. This limit prevents too much memory use.
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
 /// One directory more than the permitted formats. Thus, a file that is too deep gives an error.
@@ -31,11 +38,11 @@ impl ConfigDirectories {
     #[cfg(windows)]
     pub(crate) fn from_environment(
         variable: impl Fn(&str) -> Option<OsString>,
-    ) -> Result<Self, ReadError> {
+    ) -> Result<Self, String> {
         let directory = |name: &'static str| {
             absolute(variable(name))
                 .map(|path| path.join(PRODUCT).join("config"))
-                .ok_or(ReadError::NoDirectory(name))
+                .ok_or_else(|| no_directory(name))
         };
         Ok(Self {
             computer: directory("ProgramData")?,
@@ -49,18 +56,73 @@ impl ConfigDirectories {
     #[cfg(not(windows))]
     pub(crate) fn from_environment(
         variable: impl Fn(&str) -> Option<OsString>,
-    ) -> Result<Self, ReadError> {
+    ) -> Result<Self, String> {
         let user = absolute(variable("XDG_CONFIG_HOME"))
             .or_else(|| absolute(variable("HOME")).map(|home| home.join(".config")))
-            .ok_or(ReadError::NoDirectory("HOME"))?;
+            .ok_or_else(|| no_directory("HOME"))?;
         Ok(Self {
             computer: Path::new("/etc").join(PRODUCT),
             user: user.join(PRODUCT),
         })
     }
 
+    /// Reads and examines the full configuration.
+    pub(crate) fn load(&self, games: &[GameDefinition]) -> Result<Resolved, String> {
+        let files = self.read().map_err(|error| error.to_string())?;
+        resolve(files, games).map_err(|errors| describe(&errors))
+    }
+
+    /// Changes a file that the daemon writes for its clients. `change` gets the present contents.
+    ///
+    /// The function first examines the full new configuration. If it is not correct, the file does not change.
+    pub(crate) fn change(
+        &self,
+        relative_path: &str,
+        games: &[GameDefinition],
+        change: impl FnOnce(&str) -> Result<String, String>,
+    ) -> Result<Resolved, String> {
+        let mut files = self.read().map_err(|error| error.to_string())?;
+        let is_file = |file: &&mut SourceFile| {
+            file.layer == Layer::User && file.relative_path == relative_path
+        };
+        // The separator `/` is also correct on Windows.
+        let path = self.user.join(relative_path);
+        let old = files.iter_mut().find(is_file);
+        let text = change(old.as_ref().map_or("", |file| &file.text))?;
+        if let Some(old) = old {
+            old.text.clone_from(&text);
+        } else {
+            files.push(SourceFile {
+                layer: Layer::User,
+                relative_path: relative_path.to_owned(),
+                display_path: path.display().to_string(),
+                text: text.clone(),
+            });
+        }
+        let resolved = resolve(files, games).map_err(|errors| describe(&errors))?;
+        path.parent()
+            .map_or(Ok(()), fs::create_dir_all)
+            .and_then(|()| private::write(&path, text.as_bytes()))
+            .map_err(|error| format!("Cannot write {}: {error}", path.display()))?;
+        Ok(resolved)
+    }
+
+    /// Deletes the settings of a server that the daemon wrote. The files of the user stay.
+    pub(crate) fn remove_server(&self, server: &ServerName) -> io::Result<()> {
+        let path = self.user.join(ClientValue::server_file(server));
+        match fs::remove_file(&path) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+        if let Some(directory) = path.parent() {
+            // The directory stays if it contains a file of the user.
+            let _ = fs::remove_dir(directory);
+        }
+        Ok(())
+    }
+
     /// Reads all override files. A directory that does not exist contains no files.
-    pub(crate) fn read(&self) -> Result<Vec<SourceFile>, ReadError> {
+    fn read(&self) -> Result<Vec<SourceFile>, ReadError> {
         let mut files = Vec::new();
         for (layer, directory) in [(Layer::Computer, &self.computer), (Layer::User, &self.user)] {
             collect(layer, directory, "", MAX_DEPTH, &mut files)?;
@@ -71,9 +133,7 @@ impl ConfigDirectories {
 
 /// The software cannot read the configuration.
 #[derive(Debug)]
-pub(crate) enum ReadError {
-    /// An environment variable is missing, or it does not contain an absolute path.
-    NoDirectory(&'static str),
+enum ReadError {
     /// The operating system refused an operation.
     Io(PathBuf, io::Error),
     /// The file name is not valid Unicode.
@@ -87,11 +147,6 @@ pub(crate) enum ReadError {
 impl fmt::Display for ReadError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NoDirectory(name) => write!(
-                formatter,
-                "The software cannot find the configuration directory. \
-                 Set the environment variable `{name}` to an absolute path."
-            ),
             Self::Io(path, error) => write!(formatter, "Cannot read {}: {error}", path.display()),
             Self::Name(path) => write!(
                 formatter,
@@ -114,8 +169,12 @@ impl fmt::Display for ReadError {
 
 impl Error for ReadError {}
 
-fn absolute(value: Option<OsString>) -> Option<PathBuf> {
-    value.map(PathBuf::from).filter(|path| path.is_absolute())
+fn describe(errors: &[ConfigError]) -> String {
+    let lines: Vec<_> = errors.iter().map(ToString::to_string).collect();
+    format!(
+        "The configuration is not correct. Correct these values:\n  {}",
+        lines.join("\n  ")
+    )
 }
 
 /// Adds the override files of one directory and its subdirectories to `files`.
@@ -191,6 +250,49 @@ mod tests {
         Ok(files)
     }
 
+    fn games() -> Vec<GameDefinition> {
+        gsm_games::definitions().unwrap()
+    }
+
+    #[test]
+    fn changes_only_the_file_of_the_clients() {
+        let root = tempfile::tempdir().unwrap();
+        let directories = directories(root.path());
+        let survival = ServerName::try_from("survival".to_owned()).unwrap();
+        let file = ClientValue::server_file(&survival);
+        let value = |key: &str| ClientValue::find(key).unwrap();
+        let change = |key: &str, new: toml::Value| {
+            directories.change(&file, &games(), |text| value(key).set(text, &new))
+        };
+        change("servers.survival.game", "terraria".into()).unwrap();
+        let path = "user/servers.d/survival.d/60-local.conf";
+        write(root.path(), path, "port = 7000");
+        let resolved = change("servers.survival.memory_mib", 4096.into()).unwrap();
+        let server = &resolved.config().servers[&survival];
+        assert_eq!((server.memory_mib.get(), server.port.get()), (4096, 7000));
+
+        // An incorrect value does not change the file.
+        let before = fs::read(root.path().join("user").join(&file)).unwrap();
+        let error = change("servers.survival.memory_mib", 1.into()).unwrap_err();
+        assert!(error.contains("50-gui.conf"), "{error}");
+        assert!(change("servers.survival.unknown", 1.into()).is_err());
+        assert_eq!(
+            fs::read(root.path().join("user").join(&file)).unwrap(),
+            before
+        );
+        assert_eq!(read(root.path()).unwrap().len(), 2);
+
+        directories.remove_server(&survival).unwrap();
+        directories.remove_server(&survival).unwrap();
+        assert_eq!(
+            fs::read_to_string(root.path().join(path)).unwrap(),
+            "port = 7000"
+        );
+        fs::remove_file(root.path().join(path)).unwrap();
+        directories.remove_server(&survival).unwrap();
+        assert!(!root.path().join("user/servers.d/survival.d").exists());
+    }
+
     #[test]
     fn a_missing_directory_contains_no_files() {
         let root = tempfile::tempdir().unwrap();
@@ -256,7 +358,7 @@ mod tests {
         }
         let files = read(root.path()).unwrap();
         assert_eq!(files.len(), 3);
-        assert_eq!(gsm_core::config::resolve(files).unwrap_err().len(), 3);
+        assert_eq!(gsm_core::config::resolve(files, &[]).unwrap_err().len(), 3);
     }
 
     #[test]

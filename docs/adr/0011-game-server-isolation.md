@@ -120,6 +120,7 @@ Windows also does not tell an app the properties and the free space of its drive
 - Refuse to start if the kernel does not have Landlock ABI version 6 (Linux 6.12). Use the functions of version 10 if they are available.
 - If the computer uses `systemd`, a failure of the memory limit prevents the start.
 - If it does not use `systemd`, there is no memory limit. The software tells the user.
+- For Java, the memory limit is 25 % and 512 MiB higher than the memory setting of the user. Reason: Java needs more memory than its heap.
 - Set the host name in the isolation to `game-server`.
 
 ### Check before each start

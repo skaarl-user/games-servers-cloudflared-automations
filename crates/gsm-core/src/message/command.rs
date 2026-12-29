@@ -5,6 +5,7 @@ use crate::{
     addon::AccessMethod,
     config::{GameId, ServerName},
     dependency::Dependency,
+    server::Selection,
     text::ConsoleLine,
 };
 
@@ -24,8 +25,18 @@ pub struct Request {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Command {
+    /// Show the data of the daemon. The answer is `Daemon`.
+    ShowDaemon,
+    /// Save the worlds, stop all servers, and stop the daemon. The daemon closes the connection at the end.
+    StopDaemon,
+
     /// List the games that the software supports. The answer is `Games`.
     ListGames,
+    /// List the versions of a game that the user can install. The answer is `Versions`.
+    ListVersions {
+        /// The game.
+        game: GameId,
+    },
 
     /// List the game servers. The answer is `Servers`.
     ListServers,
@@ -35,13 +46,20 @@ pub enum Command {
         server: ServerName,
         /// The game.
         game: GameId,
+    },
+    /// Write down that the user accepted the agreement of the game. Send this only after the user accepted it.
+    AcceptAgreement {
+        /// The server.
+        server: ServerName,
         /// The address of the agreement that the user accepted. The daemon compares it with the game.
-        accepted_agreement: Option<String>,
+        agreement: String,
     },
     /// Install the server files.
     InstallServer {
         /// The server.
         server: ServerName,
+        /// The server files that the user wants.
+        selection: Selection,
     },
     /// Start a server.
     StartServer {
@@ -62,6 +80,8 @@ pub enum Command {
     UpdateServer {
         /// The server.
         server: ServerName,
+        /// The server files that the user wants.
+        selection: Selection,
     },
     /// Remove a server with its worlds.
     RemoveServer(Removal),
@@ -82,15 +102,43 @@ pub enum Command {
         /// The server.
         server: ServerName,
     },
+    /// Make a new password. The server uses it after its next start. The answer is `Password`.
+    RenewPassword {
+        /// The server.
+        server: ServerName,
+    },
+
+    /// Copy the worlds of a server into a backup.
+    BackUpServer {
+        /// The server.
+        server: ServerName,
+    },
+    /// List the backups of a server. The answer is `Backups`.
+    ListBackups {
+        /// The server.
+        server: ServerName,
+    },
+    /// Replace the worlds of a server with the worlds of a backup.
+    RestoreBackup {
+        /// The server.
+        server: ServerName,
+        /// The number of the backup.
+        backup: u64,
+    },
 
     /// Show all settings with their sources. The answer is `Config`.
     ShowConfig,
-    /// Set one value in the file of the GUI.
+    /// Set one value in the file that the daemon writes for its clients.
     SetConfigValue {
         /// The full name of the value, for example `daemon.log_level`.
         key: String,
         /// The new value. The daemon examines it with the rules of the configuration.
         value: Value,
+    },
+    /// Remove one value from the file that the daemon writes for its clients.
+    ResetConfigValue {
+        /// The full name of the value.
+        key: String,
     },
 
     /// List the access methods of the selected add-ons. The answer is `AddOns`.
