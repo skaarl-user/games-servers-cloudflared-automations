@@ -81,11 +81,23 @@ fn describes_minecraft() {
     );
     assert_eq!(game.stop.console.as_str(), "stop");
     assert_eq!(game.stop.timeout, Duration::from_mins(2));
-    for platform in [Platform::Windows, Platform::Linux] {
+    // The software reads UTF-8, but Java on Windows writes a different encoding without these options.
+    let encoding = [
+        "-Dfile.encoding=UTF-8",
+        "-Dstdout.encoding=UTF-8",
+        "-Dsun.stdout.encoding=UTF-8",
+        "-Dstderr.encoding=UTF-8",
+        "-Dsun.stderr.encoding=UTF-8",
+    ];
+    for (platform, options) in [
+        (Platform::Windows, encoding.as_slice()),
+        (Platform::Linux, &[]),
+    ] {
         let plan = Values::new().plan(&game, platform).unwrap();
         assert_eq!(plan.runtime, Runtime::Java);
         assert_eq!(plan.program, Program::Java);
-        assert_eq!(plan.args, ["-Xmx4096M", "-jar", "server.jar", "nogui"]);
+        let args = [&["-Xmx4096M"], options, &["-jar", "server.jar", "nogui"]].concat();
+        assert_eq!(plan.args, args);
         assert_eq!(plan.outgoing, Outgoing::Https);
         assert_eq!(plan.files[&path("eula.txt")].expose(), "eula=true\n");
         assert_eq!(
