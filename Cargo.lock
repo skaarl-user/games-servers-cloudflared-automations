@@ -465,7 +465,7 @@ dependencies = [
 
 [[package]]
 name = "gsm-cli"
-version = "0.1.0-rc"
+version = "0.2.0-rc"
 dependencies = [
  "clap",
  "gsm-core",
@@ -477,7 +477,7 @@ dependencies = [
 
 [[package]]
 name = "gsm-core"
-version = "0.1.0-rc"
+version = "0.2.0-rc"
 dependencies = [
  "serde",
  "serde_json",
@@ -486,7 +486,7 @@ dependencies = [
 
 [[package]]
 name = "gsm-deps"
-version = "0.1.0-rc"
+version = "0.2.0-rc"
 dependencies = [
  "gsm-core",
  "gsm-net",
@@ -500,7 +500,7 @@ dependencies = [
 
 [[package]]
 name = "gsm-games"
-version = "0.1.0-rc"
+version = "0.2.0-rc"
 dependencies = [
  "aws-lc-rs",
  "gsm-core",
@@ -517,7 +517,7 @@ dependencies = [
 
 [[package]]
 name = "gsm-launcher"
-version = "0.1.0-rc"
+version = "0.2.0-rc"
 dependencies = [
  "gsm-core",
  "gsm-games",
@@ -531,7 +531,7 @@ dependencies = [
 
 [[package]]
 name = "gsm-net"
-version = "0.1.0-rc"
+version = "0.2.0-rc"
 dependencies = [
  "aws-lc-rs",
  "bytes",
@@ -549,7 +549,7 @@ dependencies = [
 
 [[package]]
 name = "gsm-os"
-version = "0.1.0-rc"
+version = "0.2.0-rc"
 dependencies = [
  "gsm-core",
  "interprocess",
@@ -565,7 +565,7 @@ dependencies = [
 
 [[package]]
 name = "gsmd"
-version = "0.1.0-rc"
+version = "0.2.0-rc"
 dependencies = [
  "aws-lc-rs",
  "gsm-core",
