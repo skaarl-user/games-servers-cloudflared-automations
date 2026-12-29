@@ -45,7 +45,10 @@ The Linux kernel must be version 6.12 or later. In the development container, us
 [Windows Sandbox](sandbox-test.md) tests the isolation on Windows 11 before a merge. It does not change your computer.
 
 The test needs a network, because it downloads Java, the XNA Framework, and the Terraria server. The script verifies the hash of each file.
-Smart App Control blocks programs without a signature. Thus, the script turns it off in the Sandbox only.
+Smart App Control blocks programs without a signature. Thus, the kit turns it off in the Sandbox only.
+
+The Sandbox gives administrator rights to each program, but our software usually operates without them.
+Thus, the script does all tests two times: with administrator rights, and as a new user without them.
 
 > [!IMPORTANT]
 > Do not change Smart App Control on your computer for this test.
@@ -57,8 +60,8 @@ Smart App Control blocks programs without a signature. Thus, the script turns it
 2. Get the kit from Claude. It is one `.zip` file.
 3. Extract the kit to `C:\gsm-isolation`. The file `gsm-isolation.wsb` must be directly in this directory.
 4. Open `C:\gsm-isolation\gsm-isolation.wsb`. The Sandbox starts, and the test starts automatically.
-5. If Windows asks for approval in the Sandbox, select **Yes**.
-6. Wait for the line `END OF THE TEST`.
+5. If Windows asks for approval in the Sandbox, select **Yes**. If it asks about the firewall, select **Cancel**.
+6. Wait for the line `END OF THE TEST`. A second window opens for the tests of the new user, and it closes at the end.
 7. Close the Sandbox.
 8. Send the file `C:\gsm-isolation\results\results.txt` to Claude.
 
@@ -79,7 +82,7 @@ cargo build --release --locked --package gsm-launcher --features isolation-test 
 
 ## GitHub
 
-The job "Isolation tests on Windows" of `rc.yml` and `release.yml` uses the same script on Windows Server 2025.
+The job "Isolation tests on Windows" of `rc.yml` and `release.yml` uses the same script on Windows Server 2025. It also does the tests with and without administrator rights.
 If this job fails, the workflow makes no draft release. See [builds](builds.md#workflows).
 
 ## Limits

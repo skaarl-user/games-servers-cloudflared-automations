@@ -1,9 +1,23 @@
 # Does the isolation tests in Windows Sandbox, and keeps the results in a file on the computer.
 # gsm-isolation.wsb starts it. The steps are in docs/setup/isolation-tests.md.
-$results = 'C:\results\results.txt'
-try {
-  C:\kit\test-isolation.ps1 *>&1 | Tee-Object $results
-} catch {
-  "FAIL  $_" | Tee-Object -Append $results
+#
+# Smart App Control blocks programs without a signature, and it can be on in the Sandbox.
+# Thus, this script turns it off in the Sandbox. On all other computers, it stops before it changes anything.
+if ((whoami.exe) -notlike '*\WDAGUtilityAccount' -or $PSScriptRoot -ne 'C:\kit') {
+  throw 'This script operates only in Windows Sandbox. It changed nothing.'
 }
-'END OF THE TEST' | Tee-Object -Append $results
+
+$results = 'C:\results\results.txt'
+# If Smart App Control stays on, Windows does not start the test program and shows the cause.
+$prepare = {
+  $policy = 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy'
+  "Smart App Control at the start: $((Get-ItemProperty $policy).VerifiedAndReputablePolicyState)"
+  '' | CiTool.exe -lp -json
+  Set-ItemProperty $policy VerifiedAndReputablePolicyState 0 -Type DWord
+  '' | CiTool.exe --refresh -json
+  '' | CiTool.exe --list-policies -json
+}
+& $prepare *>&1 | Tee-Object $results
+# Smart App Control also limits this PowerShell process. Thus, the tests need a new process.
+powershell.exe -ExecutionPolicy Bypass -File C:\kit\test-isolation.ps1 *>&1 | Tee-Object -Append $results
+"Exit code: $LASTEXITCODE", 'END OF THE TEST' | Tee-Object -Append $results

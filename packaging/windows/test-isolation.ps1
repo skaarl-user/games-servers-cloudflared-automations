@@ -3,10 +3,12 @@
 Does the isolation tests on Windows with real programs: Java 25 and the Terraria server (ADR 0011).
 
 .DESCRIPTION
-The script installs programs for all users, and the tests change the clipboard.
-In Windows Sandbox, it also turns off Smart App Control, because the test programs have no signature.
+The script installs programs for all users, adds a user, and changes the clipboard.
 Thus, it operates only in Windows Sandbox and on the build computers of GitHub.
 On all other computers, it stops before it changes anything. The steps are in docs/setup/isolation-tests.md.
+
+The two computers give administrator rights to each program. Our software usually operates without these rights.
+Thus, the script does the tests two times: with administrator rights, and as a new user without them.
 
 The script uses Windows PowerShell 5.1, because Windows Sandbox does not contain a newer version.
 #>
@@ -14,22 +16,41 @@ The script uses Windows PowerShell 5.1, because Windows Sandbox does not contain
 param(
   # The directory that contains gsm-launcher.exe and gsm-isolation-test.exe.
   [string] $Programs = $PSScriptRoot,
-  # The script starts itself with this option when it needs administrator rights.
-  [switch] $Install
+  # The script starts itself with this option as the new user. It then writes the results into this directory.
+  [string] $Results
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-$sandbox = (whoami.exe) -like '*\WDAGUtilityAccount'
-if (-not $sandbox -and $env:GITHUB_ACTIONS -ne 'true') {
-  throw 'This script operates only in Windows Sandbox and on GitHub. It changed nothing.'
-}
-
+$user = 'gsm-isolation-test'
 # Windows permits all apps to read `Program Files`. A game server in the isolation needs this right.
 $directory = "$env:ProgramFiles\gsm-isolation-test"
-$log = "$env:TEMP\gsm-isolation-test-installation.txt"
+
+function Invoke-Test {
+  # S-1-16-8192 is a usual program, and S-1-16-12288 is a program with administrator rights.
+  Write-Host "User: $(whoami.exe) $((whoami.exe /groups /fo csv) -match 'S-1-16-')"
+  # The test program writes some messages to the error output. They must not stop this script.
+  $ErrorActionPreference = 'Continue'
+  & "$directory\gsm-isolation-test.exe" --java "$directory\java" --terraria "$directory\terraria\1462\Windows"
+}
+
+if ($Results) {
+  # Windows PowerShell can give this process the variables of the user who started it.
+  $env:USERPROFILE = [Environment]::GetFolderPath('UserProfile')
+  $env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
+  $env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
+  $env:TEMP = $env:TMP = "$env:LOCALAPPDATA\Temp"
+  New-Item -ItemType Directory -Force $env:TEMP | Out-Null
+  Invoke-Test *>&1 | Tee-Object "$Results\results.txt"
+  Set-Content "$Results\code.txt" $LASTEXITCODE
+  exit
+}
+
+if ((whoami.exe) -notlike '*\WDAGUtilityAccount' -and $env:GITHUB_ACTIONS -ne 'true') {
+  throw 'This script operates only in Windows Sandbox and on GitHub. It changed nothing.'
+}
 
 # The publisher of Java supplies its checksum in https://github.com/adoptium/containers.
 # The checksum of the XNA Framework is from https://github.com/microsoft/winget-pkgs.
@@ -64,47 +85,47 @@ function Install-Package([string] $File, [string[]] $Properties = @()) {
   if ($process.ExitCode -ne 0) { throw "The installation of $File gives the code $($process.ExitCode)." }
 }
 
-# CiTool shows the policy that Windows applies.
-function Disable-SmartAppControl {
-  Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' VerifiedAndReputablePolicyState 0 -Type DWord
-  '' | CiTool.exe --refresh -json | Out-Null
-  $list = '' | CiTool.exe --list-policies -json | Out-String | ConvertFrom-Json
-  $names = @($list.Policies | Where-Object { $_.IsEnforced } | ForEach-Object { $_.FriendlyName })
-  if ($names -contains 'VerifiedAndReputableDesktop') { throw 'Smart App Control is still on in the Sandbox.' }
-}
-
 function Install-All {
-  if ($sandbox) { Disable-SmartAppControl }
   New-Item -ItemType Directory -Force $directory | Out-Null
-  Copy-Item "$Programs\gsm-launcher.exe", "$Programs\gsm-isolation-test.exe" $directory
+  Copy-Item "$Programs\gsm-launcher.exe", "$Programs\gsm-isolation-test.exe", $PSCommandPath $directory
   Install-Package (Get-VerifiedFile @java) "INSTALLDIR=`"$directory\java`""
   Install-Package (Get-VerifiedFile @xna)
   Expand-Archive -Force (Get-VerifiedFile @terraria) "$directory\terraria"
 }
 
-# A different window shows this part, and it closes at the end. Thus, the script also writes a file.
-if ($Install) {
-  Start-Transcript $log | Out-Null
-  $code = 0
-  try { Install-All } catch {
-    Write-Host "$_ $($_.InvocationInfo.PositionMessage)"
-    $code = 1
-  }
-  Stop-Transcript | Out-Null
-  exit $code
+# Makes a user without administrator rights, and does the tests as this user. The result is the exit code.
+function Invoke-TestAsUser {
+  $password = ConvertTo-SecureString "Aa1!$([guid]::NewGuid())" -AsPlainText -Force
+  New-LocalUser $user -Password $password | Out-Null
+  # Members of the group `Users` can sign in.
+  Add-LocalGroupMember -SID S-1-5-32-545 -Member $user
+  $output = "$env:SystemDrive\gsm-isolation-test-results"
+  New-Item -ItemType Directory -Force $output | Out-Null
+  icacls.exe $output /grant "${user}:(OI)(CI)M" | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "The new user cannot write into $output." }
+
+  $script = Join-Path $directory (Split-Path -Leaf $PSCommandPath)
+  $arguments = "-ExecutionPolicy Bypass -File `"$script`" -Results `"$output`""
+  $credential = New-Object System.Management.Automation.PSCredential "$env:COMPUTERNAME\$user", $password
+  $process = Start-Process powershell.exe -PassThru -Credential $credential -LoadUserProfile `
+    -WorkingDirectory $directory -ArgumentList $arguments
+  $end = (Get-Date).AddMinutes(15)
+  while ((Get-Date) -lt $end -and (Get-Process -Id $process.Id -ErrorAction SilentlyContinue)) { Start-Sleep 1 }
+  if (Test-Path "$output\results.txt") { Get-Content "$output\results.txt" | Write-Host }
+  if (-not (Test-Path "$output\code.txt")) { throw 'The tests of the new user have no end.' }
+  [int] (Get-Content "$output\code.txt")
 }
 
 Write-Host "Windows: $((Get-CimInstance Win32_OperatingSystem).Version)"
-if ($sandbox) {
-  # The installation needs administrator rights. The tests operate without them, the same as our software.
-  $arguments = '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Programs', "`"$Programs`"", '-Install'
-  $process = Start-Process -Wait -PassThru -Verb RunAs powershell.exe -ArgumentList $arguments
-  if (Test-Path $log) { Get-Content $log }
-  if ($process.ExitCode -ne 0) { throw 'The installation of the test programs failed.' }
-} else {
-  Install-All
+Install-All
+
+Write-Host '', '==== With administrator rights ===='
+Invoke-Test
+$code = $LASTEXITCODE
+Write-Host '', '==== Without administrator rights ===='
+$codeOfUser = Invoke-TestAsUser
+if ($code -ne 0 -or $codeOfUser -ne 0) {
+  Write-Host "FAIL  The exit codes are $code (with administrator rights) and $codeOfUser (without)."
+  exit 1
 }
-# The test program writes some messages to the error output. They must not stop this script.
-$ErrorActionPreference = 'Continue'
-& "$directory\gsm-isolation-test.exe" --java "$directory\java" --terraria "$directory\terraria\1462\Windows"
-exit $LASTEXITCODE
+exit 0

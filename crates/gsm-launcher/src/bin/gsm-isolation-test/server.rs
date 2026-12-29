@@ -62,7 +62,10 @@ pub(crate) async fn run(computer: &Computer, results: &mut Results) -> Result<()
         ),
     ] {
         Results::title(title);
-        in_isolation(computer, outgoing, &possible, results).await?;
+        // The other tests continue after a failure, because their results help to find the cause.
+        if let Err(error) = in_isolation(computer, outgoing, &possible, results).await {
+            results.add("the server starts in the isolation", Err(error));
+        }
     }
 
     Results::title("The start and the stop of a game server");

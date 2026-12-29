@@ -64,11 +64,15 @@ fn read(mut arguments: impl Iterator<Item = String>) -> Result<Options, String> 
 async fn run(options: &Options, results: &mut Results) -> Result<(), String> {
     let computer = computer::Computer::prepare().map_err(|error| error.to_string())?;
     server::run(&computer, results).await?;
-    if let Some(java) = &options.java {
-        games::java(&computer, java, results).await?;
+    if let Some(java) = &options.java
+        && let Err(error) = games::java(&computer, java, results).await
+    {
+        results.add("the test of Java operates", Err(error));
     }
-    if let Some(terraria) = &options.terraria {
-        games::terraria(&computer, terraria, results).await?;
+    if let Some(terraria) = &options.terraria
+        && let Err(error) = games::terraria(&computer, terraria, results).await
+    {
+        results.add("the test of Terraria operates", Err(error));
     }
     Ok(())
 }
