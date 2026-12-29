@@ -153,7 +153,7 @@ A stable release needs a check against the applicable ASVS chapters. Record each
 
 - An unsigned `.msi` and an unsigned helper with Smart App Control.
 - The restoration of the old version by Windows Installer after a failure.
-- On Windows: the Minecraft server in the isolation, and the stop of the Terraria server.
-  The [tests](../setup/isolation-tests.md) must pass before we write the code for the games.
+- On Windows: the connections of an isolated game server to the internet, because Windows Sandbox had no internet access.
+  The [isolation tests](../setup/isolation-tests.md) in `rc.yml` must show this before the first release.
 - The time to save a world when Windows stops.
 - A Quick Tunnel for TCP.

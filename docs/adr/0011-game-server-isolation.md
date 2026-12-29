@@ -189,11 +189,11 @@ The results are in [the experiments](../research/architecture-experiments.md#iso
 
 - Linux: all attacks failed with the two layers. The real Terraria server operated without a network, and the relay carried its traffic.
 - Linux: the [isolation tests](../setup/isolation-tests.md) of the implementation pass, also with Java 25 and the real servers of Minecraft and Terraria.
-- Windows: all attacks in the test failed in Windows Sandbox. This includes the desktop of the user.
-- Windows: Java 25 and Terraria started in the isolation and accepted a player.
-  **The stop of Terraria and the real Minecraft server are not tested yet** after the last corrections.
+- Windows: all isolation tests passed in Windows Sandbox on 2026-12-29, with and without administrator rights.
+- Windows: the real Minecraft and Terraria servers started in the isolation, accepted a player, saved the world, and stopped.
+- Windows Sandbox had no internet access. Thus, it did not show which connections to the internet are possible.
 - Two other projects started Java in AppContainer on Windows 11 [6][8].
-- The isolation tests on Windows must pass before we write the code for the games.
+- The tests must pass again in `rc.yml`, which has internet access, before the first release.
 
 ## Sources
 

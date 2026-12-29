@@ -182,7 +182,25 @@ The causes:
   Thus, the server for Windows did not find a line end in our UTF-8 command.
 
 We then started the Terraria server for Windows in Wine. It ignored a UTF-8 command, and it obeyed a UTF-16 command.
-With the corrected launcher, it saved the world and stopped with code 0. Wine has no isolation, so this test must also pass on Windows.
+With the corrected launcher, it saved the world and stopped with code 0. Wine has no isolation, so we did the test again on Windows.
+
+#### The test after all corrections
+
+A fourth test on the same day used the corrected launcher and the virtual drive. **All tests passed.**
+
+| Part | With administrator rights | Without administrator rights |
+|---|---|---|
+| Unit tests of `gsm-os` | 54 passed | 54 passed |
+| Isolation tests | 82 passed | 81 passed |
+| Minecraft 26.4.1: start, player, saved world, and stop | Operates | Operates |
+| Terraria 1.4.6.2: start, player, saved world, and stop | Operates | Operates |
+| An attack that changes the drive letters of the user | Refused | Refused |
+
+These limits apply to the result:
+
+- Windows Sandbox had no internet access. Thus, the refused connection to the internet proves nothing.
+- Without administrator rights, the attack on the keys was also not possible without isolation. This is the cause of the lower number.
+- Java cannot make a temporary file in its usual directory, and it reports that its directory is not writable. Minecraft operates without these functions.
 
 #### Tests with Wine
 
