@@ -37,20 +37,34 @@ The update manifest does not exist yet. Session 8 or 9 adds its version to this 
 |---|---|---|---|
 | Version check | Yes | Yes | See above |
 | Checks | No | Yes | The container build, `scripts/check.sh`, and one SBOM for each program |
-| Isolation tests on Windows | Yes | Yes | The [isolation tests](isolation-tests.md) with Java 25, Java 8, and the servers of Minecraft and Terraria. `rc.yml` also does the unit tests of `gsm-os` and `gsm-games`. |
+| Isolation tests on Windows | Yes | Yes | The [isolation tests](isolation-tests.md) with Java 25, Java 8, and the servers of Minecraft and Terraria. Also the unit tests of `gsm-os` and `gsm-games`. |
 | Installation tests on Windows | Yes | Yes | The [installation tests](installation-tests.md) with `winget` and with the installers of the publishers |
-| Windows build | Yes | Yes | The `.msi`, its installation, and its removal. `release.yml` also does all tests on Windows. |
+| Windows build | Yes | Yes | The `.msi`, its installation, and its removal. Then the test programs for the other jobs. `release.yml` also does all tests on Windows. |
 | Server tests on Windows | Yes | Yes | The installation of the `.msi`. Then the commands of `gsm` use the real servers of Minecraft and Terraria ([`test-servers.ps1`](../../packaging/windows/test-servers.ps1)). |
 | Draft release | Yes | Yes | A GitHub attestation, `SHA256SUMS`, and the draft |
 
 - A failed job stops all subsequent jobs. The workflow then makes no draft release.
 - The job "Version check" has write access, because GitHub shows draft releases only with this access. It does not write.
-- The cache contains only downloaded source code. Thus, a damaged cache cannot supply a compiled file.
+- Only the job "Windows build" compiles for Windows. The other jobs download its programs.
+- The `.msi` always comes from a clean computer. The cache contains only downloaded source code, so a damaged cache cannot supply a compiled file.
+- The job makes the test programs after the `.msi`. They use the same compiled dependencies, and they never go into a release.
+- If a job failed for an external cause, run only the failed jobs again. They use the programs of the same run.
 - Each action has a fixed commit, because a tag can change.
 
 > [!WARNING]
 > `release.yml` is not complete. Do not publish a stable release before Session 10.
 > The tests of the update and the rollback do not exist yet.
+
+### Tests that passed before
+
+The isolation tests and the installation tests are slow. In `rc.yml`, the job "Version check" examines if they are necessary.
+[`scripts/passed-before.sh`](../../scripts/passed-before.sh) skips a test only if all these conditions are true:
+
+- The same job passed in an earlier run of `rc.yml` on `develop`, not more than 14 days ago.
+- The crates of the test, `Cargo.toml`, `Cargo.lock`, the compiler version, the test scripts, and `rc.yml` are the same. Only the version of our software can be different.
+
+The script asks GitHub for the result of the job. A skipped job does not count as a passed job. The summary of the run shows the address of the earlier run.
+The `.msi` test and the server tests always run, because they examine the published file. `release.yml` always does all tests.
 
 ### Start a workflow
 

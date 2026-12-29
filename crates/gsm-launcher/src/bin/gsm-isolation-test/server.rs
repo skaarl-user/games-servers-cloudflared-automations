@@ -363,7 +363,12 @@ pub(crate) async fn players(relay: gsm_os::relay::Relay, port: u16) -> Result<()
         "the answer is not correct",
     )?;
     // On Windows, and without outgoing connections on Linux, only the relay reaches the server.
-    if TcpStream::connect(("127.0.0.1", port)).await.is_ok() {
+    // Without a limit, Windows waits 21 seconds.
+    let direct = timeout(
+        attack::NETWORK_LIMIT,
+        TcpStream::connect(("127.0.0.1", port)),
+    );
+    if matches!(direct.await, Ok(Ok(_))) {
         Results::note("a program on this computer can connect to the server without the relay");
     }
     Ok(())

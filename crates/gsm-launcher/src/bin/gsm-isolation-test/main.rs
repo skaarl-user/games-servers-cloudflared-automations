@@ -32,6 +32,8 @@ struct Options {
     minecraft_version: Version,
     /// The directory of the Terraria server.
     terraria: Option<PathBuf>,
+    /// Do not do the attacks and the general tests. An earlier start of this program already did them.
+    only_games: bool,
 }
 
 #[tokio::main]
@@ -60,6 +62,7 @@ fn read(mut arguments: impl Iterator<Item = String>) -> Result<Options, String> 
         minecraft: None,
         minecraft_version: DEFAULT_MINECRAFT.parse()?,
         terraria: None,
+        only_games: false,
     };
     while let Some(argument) = arguments.next() {
         let value = arguments.next().ok_or("The last option has no value.")?;
@@ -68,18 +71,24 @@ fn read(mut arguments: impl Iterator<Item = String>) -> Result<Options, String> 
             "--minecraft" => options.minecraft = Some(value.into()),
             "--minecraft-version" => options.minecraft_version = value.parse()?,
             "--terraria" => options.terraria = Some(value.into()),
+            "--only" if value == "games" => options.only_games = true,
             _ => return Err(format!("There is no option with the name {argument}.")),
         }
     }
     if options.minecraft.is_some() && options.java.is_none() {
         return Err("The option --minecraft needs the option --java.".to_owned());
     }
+    if options.only_games && options.java.is_none() && options.terraria.is_none() {
+        return Err("The option --only games needs a game.".to_owned());
+    }
     Ok(options)
 }
 
 async fn run(options: &Options, results: &mut Results) -> Result<(), String> {
     let computer = computer::Computer::prepare().map_err(|error| error.to_string())?;
-    server::run(&computer, results).await?;
+    if !options.only_games {
+        server::run(&computer, results).await?;
+    }
     if let Some(java) = &options.java {
         if let Err(error) = games::java(&computer, java, results).await {
             results.add("the test of Java operates", Err(error));
@@ -103,9 +112,11 @@ async fn run(options: &Options, results: &mut Results) -> Result<(), String> {
         results.add("the test of Terraria operates", Err(error));
     }
     #[cfg(windows)]
-    results.add(
-        "a server starts also if a different program limits the daemon with a job",
-        server::in_a_job(&computer).await,
-    );
+    if !options.only_games {
+        results.add(
+            "a server starts also if a different program limits the daemon with a job",
+            server::in_a_job(&computer).await,
+        );
+    }
     Ok(())
 }
