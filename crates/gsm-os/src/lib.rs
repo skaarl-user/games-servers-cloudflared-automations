@@ -1,5 +1,6 @@
 //! The functions that use the operating system directly.
 //!
+//! - [`background`] starts the daemon.
 //! - [`isolation`] starts a game server that cannot reach the files, the programs, and the network of the user.
 //! - [`launcher`] contains the functions of the program `gsm-launcher`, which operates in the isolation.
 //! - [`relay`] carries the traffic of the players into the isolation.
@@ -15,6 +16,7 @@
 #[cfg(not(any(windows, target_os = "linux")))]
 compile_error!("the software supports only Windows and Linux");
 
+pub mod background;
 pub mod isolation;
 pub mod launcher;
 pub mod local;

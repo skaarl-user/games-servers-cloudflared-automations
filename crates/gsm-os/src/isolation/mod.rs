@@ -26,7 +26,7 @@ use gsm_core::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{local, relay::Relay};
+use crate::{local, relay::Relay, server_directory::ServerDirectory};
 use check::Check;
 pub(crate) use check::attempt;
 #[cfg(target_os = "linux")]
@@ -42,6 +42,8 @@ const CHECK_LIMIT: Duration = Duration::from_secs(60);
 /// The time to wait for the exit code of a launcher that sent no correct report.
 const EXIT_LIMIT: Duration = Duration::from_secs(1);
 const NO_MESSAGE: &str = "the program that makes the isolation stopped without a message";
+/// The launcher locks this file in the server directory until the game server ends.
+pub(crate) const LOCK: &str = "manager.lock";
 /// The maximum size of the report of the launcher.
 const MAX_REPORT_BYTES: u64 = 64 * 1024;
 
@@ -148,6 +150,11 @@ pub enum StartError {
         "the isolation does not protect this computer, so the software did not start the game server. Cause: {0}"
     )]
     NotSafe(String),
+    /// An earlier process of this game server still uses the server directory.
+    #[error(
+        "an earlier process of this game server still saves its world. Wait for a minute, and try again"
+    )]
+    InUse,
     /// The operating system refused an operation.
     #[error("the software cannot {action}: {source}")]
     System {
@@ -179,6 +186,26 @@ pub fn create_server_directory(path: &Path, name: &ServerName) -> io::Result<()>
         // The directory is new and empty. The first error is more important.
         let _ = fs::remove_dir(path);
     })
+}
+
+/// Tells if a game server uses this directory now, also a game server of an earlier daemon.
+///
+/// If the daemon stops because of a problem, the game server first saves its world, and then it stops.
+/// Use this function before each work with the files. [`start`] does the same check.
+///
+/// # Errors
+///
+/// Returns the error of the operating system.
+pub fn is_in_use(directory: &ServerDirectory) -> io::Result<bool> {
+    let lock = match directory.open_file(Path::new(LOCK)) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        result => result?,
+    };
+    match lock.try_lock() {
+        Ok(()) => Ok(false),
+        Err(fs::TryLockError::WouldBlock) => Ok(true),
+        Err(fs::TryLockError::Error(error)) => Err(error),
+    }
 }
 
 /// Deletes the data that the operating system keeps for the identity of a game server.
@@ -303,6 +330,7 @@ async fn confirmed(output: PipeReader) -> Result<BufReader<PipeReader>, StartErr
         .map_err(failed("read the result of the isolation check"))?;
     match report {
         Ok(Report::Confirmed) => Ok(output),
+        Ok(Report::InUse) => Err(StartError::InUse),
         Ok(Report::NotAvailable { cause }) => Err(StartError::NotAvailable(cause)),
         Ok(Report::NotSafe { cause }) => Err(StartError::NotSafe(cause)),
         Err(_) if text.trim().is_empty() => Err(StartError::NotAvailable(NO_MESSAGE.to_owned())),
@@ -392,6 +420,8 @@ mod tests {
         );
         let not_safe = b"{\"isolation\":\"not-safe\",\"cause\":\"x\"}\n";
         assert!(matches!(report(not_safe).await, Err(StartError::NotSafe(cause)) if cause == "x"));
+        let in_use = b"{\"isolation\":\"in-use\"}\n";
+        assert!(matches!(report(in_use).await, Err(StartError::InUse)));
         for text in [
             &b""[..],
             b"bwrap: No permissions to create new namespace\n",

@@ -31,7 +31,7 @@ pub(crate) use drive::VirtualDrive;
 pub use final_path::final_path;
 pub(crate) use identity::{Sid, remove_container};
 pub(crate) use job::Job;
-pub(crate) use program::{Isolated, Process, Program};
+pub(crate) use program::{Isolated, Kind, Process, Program};
 pub use registry::registry_text_of_user;
 
 /// The number of names (hard links) of a file.

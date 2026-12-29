@@ -41,11 +41,19 @@ pub(crate) struct Program<'a> {
     pub(crate) directory: &'a Path,
     pub(crate) input: OwnedHandle,
     pub(crate) output: OwnedHandle,
-    /// The isolation for the launcher. The launcher can start one more program in the same isolation.
-    ///
-    /// Without this value, the program gets the isolation, the environment, and the console of its parent.
-    /// It then cannot start a different program.
-    pub(crate) isolation: Option<Isolated<'a>>,
+    pub(crate) kind: Kind<'a>,
+}
+
+/// The rights of a new program.
+#[derive(Debug)]
+pub(crate) enum Kind<'a> {
+    /// The launcher gets a new isolation. It can start one more program in the same isolation.
+    Launcher(Isolated<'a>),
+    /// The game server gets the isolation, the environment, and the console of the launcher.
+    /// It cannot start a different program.
+    GameServer,
+    /// The daemon gets the rights and the environment of the user. It has a console without a window.
+    Daemon,
 }
 
 /// The isolation of a new program.
@@ -75,22 +83,10 @@ impl Program<'_> {
         }];
 
         let mut handles = vec![self.input, self.output];
-        if let Some(isolation) = &self.isolation {
+        if let Kind::Launcher(isolation) = &self.kind {
             handles.push(isolation.job.handle_without_rights()?);
         }
-        for handle in &handles {
-            // A program that a different thread starts at this moment can also get these handles.
-            // The harm is small: the console then ends later. Rust closes our handles after the start.
-            // SAFETY: the handle is open.
-            successful(unsafe {
-                SetHandleInformation(
-                    handle.as_raw_handle(),
-                    HANDLE_FLAG_INHERIT,
-                    HANDLE_FLAG_INHERIT,
-                )
-            })?;
-        }
-        let inherited: Vec<HANDLE> = handles.iter().map(AsRawHandle::as_raw_handle).collect();
+        let inherited = inheritable(&handles)?;
 
         let container;
         let jobs;
@@ -98,34 +94,41 @@ impl Program<'_> {
         let environment;
         // This value uses the other values. Rust drops it first, because it is the last one.
         let mut attributes;
-        if let Some(isolation) = &self.isolation {
-            let identity = isolation.identity.to_binary()?;
-            container = (
-                SECURITY_CAPABILITIES {
-                    AppContainerSid: identity.0,
-                    // Windows refuses a list that is empty but has an address (error 87).
-                    Capabilities: if isolation.internet {
-                        capabilities.as_mut_ptr()
-                    } else {
-                        ptr::null_mut()
+        match &self.kind {
+            Kind::Launcher(isolation) => {
+                let identity = isolation.identity.to_binary()?;
+                container = (
+                    SECURITY_CAPABILITIES {
+                        AppContainerSid: identity.0,
+                        // Windows refuses a list that is empty but has an address (error 87).
+                        Capabilities: if isolation.internet {
+                            capabilities.as_mut_ptr()
+                        } else {
+                            ptr::null_mut()
+                        },
+                        CapabilityCount: isolation.internet.into(),
+                        Reserved: 0,
                     },
-                    CapabilityCount: isolation.internet.into(),
-                    Reserved: 0,
-                },
-                identity,
-            );
-            jobs = [isolation.job.handle().as_raw_handle()];
-            desktop = Some(wide(isolation.desktop.name())?);
-            environment = Some(formats::environment(isolation.environment)?);
-            attributes = Attributes::new(3)?;
-            attributes.set(&Attribute::Container(&container.0))?;
-            attributes.set(&Attribute::Jobs(&jobs))?;
-        } else {
-            environment = None;
-            attributes = Attributes::new(2)?;
-            attributes.set(&Attribute::ChildProcesses(
-                &PROCESS_CREATION_CHILD_PROCESS_RESTRICTED,
-            ))?;
+                    identity,
+                );
+                jobs = [isolation.job.handle().as_raw_handle()];
+                desktop = Some(wide(isolation.desktop.name())?);
+                environment = Some(formats::environment(isolation.environment)?);
+                attributes = Attributes::new(3)?;
+                attributes.set(&Attribute::Container(&container.0))?;
+                attributes.set(&Attribute::Jobs(&jobs))?;
+            }
+            Kind::GameServer => {
+                environment = None;
+                attributes = Attributes::new(2)?;
+                attributes.set(&Attribute::ChildProcesses(
+                    &PROCESS_CREATION_CHILD_PROCESS_RESTRICTED,
+                ))?;
+            }
+            Kind::Daemon => {
+                environment = None;
+                attributes = Attributes::new(1)?;
+            }
         }
         attributes.set(&Attribute::Handles(&inherited))?;
 
@@ -143,7 +146,7 @@ impl Program<'_> {
             lpAttributeList: attributes.list(),
         };
         let mut flags = EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT;
-        if self.isolation.is_some() {
+        if !matches!(self.kind, Kind::GameServer) {
             // The launcher gets its own console without a window, and the game server uses the same console.
             // A game server cannot make its own console, because the console is also a process.
             flags |= CREATE_NO_WINDOW;
@@ -175,6 +178,23 @@ impl Program<'_> {
             OwnedHandle::from_raw_handle(process.hProcess)
         }))
     }
+}
+
+/// Permits that a new program gets these handles.
+fn inheritable(handles: &[OwnedHandle]) -> io::Result<Vec<HANDLE>> {
+    for handle in handles {
+        // A program that a different thread starts at this moment can also get these handles.
+        // The harm is small: the console then ends later. Rust closes our handles after the start.
+        // SAFETY: the handle is open.
+        successful(unsafe {
+            SetHandleInformation(
+                handle.as_raw_handle(),
+                HANDLE_FLAG_INHERIT,
+                HANDLE_FLAG_INHERIT,
+            )
+        })?;
+    }
+    Ok(handles.iter().map(AsRawHandle::as_raw_handle).collect())
 }
 
 /// A program that operates.
@@ -291,7 +311,15 @@ mod tests {
 
     use super::*;
 
-    /// This is not a test. The next test starts it as a program.
+    /// The arguments for the next function.
+    const PROGRAM: [&str; 4] = [
+        "--ignored",
+        "--exact",
+        "--nocapture",
+        "system::program::tests::program",
+    ];
+
+    /// This is not a test. The next tests start it as a program.
     #[test]
     #[ignore = "a different test starts this program"]
     fn program() {
@@ -311,17 +339,11 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let process = Program {
             path: &std::env::current_exe().unwrap(),
-            arguments: &[
-                "--ignored",
-                "--exact",
-                "--nocapture",
-                "system::program::tests::program",
-            ]
-            .map(str::to_owned),
+            arguments: &PROGRAM.map(str::to_owned),
             directory: root.path(),
             input: input.into(),
             output: writer.into(),
-            isolation: None,
+            kind: Kind::GameServer,
         }
         .start()
         .unwrap();
@@ -332,6 +354,27 @@ mod tests {
         assert_eq!(process.wait().unwrap(), 7);
         assert!(text.contains("line: save-all"), "{text}");
         assert!(text.contains("other program: false"), "{text}");
+    }
+
+    #[test]
+    fn the_daemon_can_start_programs() {
+        let (input, mut console) = io::pipe().unwrap();
+        let (mut output, writer) = io::pipe().unwrap();
+        let process = Program {
+            path: &std::env::current_exe().unwrap(),
+            arguments: &PROGRAM.map(str::to_owned),
+            directory: &std::env::current_dir().unwrap(),
+            input: input.into(),
+            output: writer.into(),
+            kind: Kind::Daemon,
+        }
+        .start()
+        .unwrap();
+        console.write_all(b"a\n").unwrap();
+        let mut text = String::new();
+        output.read_to_string(&mut text).unwrap();
+        assert_eq!(process.wait().unwrap(), 7);
+        assert!(text.contains("other program: true"), "{text}");
     }
 
     /// The isolation test program examines the isolation. This test finds a failure of the start sooner.
@@ -361,7 +404,7 @@ mod tests {
                 directory: Path::new(r"C:\Windows"),
                 input: input.into(),
                 output: writer.into(),
-                isolation: Some(Isolated {
+                kind: Kind::Launcher(Isolated {
                     identity: &identity,
                     internet,
                     job: &job,
@@ -392,7 +435,7 @@ mod tests {
             directory: root.path(),
             input: input.into(),
             output: writer.into(),
-            isolation: None,
+            kind: Kind::GameServer,
         };
         let error = program.start().unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::NotFound);
