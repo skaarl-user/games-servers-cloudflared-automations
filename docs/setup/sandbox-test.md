@@ -56,7 +56,7 @@ In this test, the Sandbox has no network, no clipboard, and only read access to 
 ## Results
 
 The column "Smart App Control" shows the actual state during each test: `On`, `Evaluation`, or `Off`.
-`Evaluation` does not block a program. `Not known` means that Windows did not give the list of its policies.
+`Evaluation` does not block a program. `Not known` means that Windows did not give the state.
 In this condition, only the result `BLOCKED` proves that Smart App Control was on.
 
 | Result | Meaning |

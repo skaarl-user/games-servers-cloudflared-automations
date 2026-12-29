@@ -25,21 +25,28 @@ $directory = "$env:ProgramFiles\gsm"
 $program = "$directory\gsm.exe"
 $shortcut = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\gsm early test.lnk"
 
-# CiTool shows the policy that Windows applies. The registry shows only the policy that somebody requested.
-function Get-PolicyList { '' | CiTool.exe --list-policies -json | Out-String }
+$policyKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy'
+$policyValue = 'VerifiedAndReputablePolicyState'
 
+# This is the state that Windows applies to programs. The registry shows only the state that somebody requested.
+# CiTool cannot list the policies in Windows Sandbox. It gives the error 0x80073BC3, "system device not found".
 function Get-ControlState {
-  try { $policies = (Get-PolicyList | ConvertFrom-Json).Policies } catch { return 'Not known' }
-  $names = @($policies | Where-Object { $_.IsEnforced } | ForEach-Object { $_.FriendlyName })
-  if ($names -contains 'VerifiedAndReputableDesktop') { 'On' }
-  elseif ($names -contains 'VerifiedAndReputableDesktopEvaluation') { 'Evaluation' }
-  else { 'Off' }
+  try {
+    $guard = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard
+    switch ($guard.UsermodeCodeIntegrityPolicyEnforcementStatus) {
+      0 { 'Off' }
+      1 { 'Evaluation' }
+      2 { 'On' }
+      default { 'Not known' }
+    }
+  } catch { 'Not known' }
 }
 
 function Set-ControlState([string] $State) {
   $value = @{ Off = 0; On = 1 }[$State]
-  Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' VerifiedAndReputablePolicyState $value -Type DWord
-  '' | CiTool.exe --refresh -json | Out-Null
+  Set-ItemProperty $policyKey $policyValue $value -Type DWord
+  $answer = '' | CiTool.exe --refresh -json | Out-String
+  if ($answer -notmatch '"OperationResult"\s*:\s*0\b') { throw "CiTool did not apply the state: $($answer.Trim())" }
 }
 
 # Windows Installer gives 1625 when a policy of Windows forbids the installation.
@@ -101,10 +108,8 @@ Write-Output "File:     $($packages[0].Name)"
 Write-Output "SHA-256:  $((Get-FileHash -Algorithm SHA256 $msi).Hash)"
 Write-Output "Windows:  $((Get-CimInstance Win32_OperatingSystem).Version)"
 Write-Output "Network:  $network"
-$start = Get-ControlState
-Write-Output "Smart App Control at the start: $start"
-if ($start -eq 'Not known') { Write-Output 'The answer of CiTool:', (Get-PolicyList) }
-Write-Output ''
+$requested = (Get-ItemProperty $policyKey).$policyValue
+Write-Output "Smart App Control at the start: $(Get-ControlState) (value in the registry: $requested)", ''
 
 $format = '{0,-14} {1,-18} {2}'
 Write-Output ($format -f 'Test', 'Smart App Control', 'Result')
