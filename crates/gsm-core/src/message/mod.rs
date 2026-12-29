@@ -23,6 +23,6 @@ pub use codec::{
 };
 pub use command::{Command, Removal, Request};
 pub use reply::{
-    ActiveAddOn, AddOnState, ConfigEntry, DaemonMessage, Event, GameSummary, MAX_LOG_LINES,
-    PlayerSteps, Reply, ServerSummary, UpdateState, UpdateStatus,
+    ActiveAddOn, AddOnState, BackupSummary, ConfigEntry, DaemonMessage, Event, GameSummary,
+    MAX_LOG_LINES, PlayerSteps, Reply, ServerSummary, UpdateState, UpdateStatus, VersionSummary,
 };

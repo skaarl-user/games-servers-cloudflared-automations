@@ -1,5 +1,7 @@
 use serde::Deserialize;
 
+use crate::config::SettingId;
+
 /// A text with placeholders, for example `-Xmx{memory_mib}M`.
 ///
 /// The list of placeholders is fixed. There are no expressions, and there is no other use of braces.
@@ -22,6 +24,8 @@ pub enum Placeholder {
     Password,
     /// `{ports.<id>}`: the port of the server in the isolation.
     Port(String),
+    /// `{settings.<id>}`: a setting of the server. It is permitted only in a file.
+    Setting(SettingId),
 }
 
 impl Placeholder {
@@ -29,11 +33,12 @@ impl Placeholder {
         match name {
             "memory_mib" => Ok(Self::MemoryMib),
             "password" => Ok(Self::Password),
-            _ => match name.strip_prefix("ports.") {
-                Some(id) => Ok(Self::Port(id.to_owned())),
-                None => Err(format!(
-                    "`{{{name}}}` is not a placeholder. \
-                     Use `{{memory_mib}}`, `{{password}}`, or `{{ports.<id>}}`"
+            _ => match name.split_once('.') {
+                Some(("ports", id)) => Ok(Self::Port(id.to_owned())),
+                Some(("settings", id)) => id.to_owned().try_into().map(Self::Setting),
+                _ => Err(format!(
+                    "`{{{name}}}` is not a placeholder. Use `{{memory_mib}}`, `{{password}}`, \
+                     `{{ports.<id>}}`, or `{{settings.<id>}}`"
                 )),
             },
         }
@@ -95,6 +100,7 @@ mod tests {
                 Placeholder::MemoryMib => "2048".to_owned(),
                 Placeholder::Password => "{memory_mib}".to_owned(),
                 Placeholder::Port(id) => format!("<{id}>"),
+                Placeholder::Setting(id) => format!("[{id}]"),
             })
         })
     }
@@ -105,6 +111,7 @@ mod tests {
         assert_eq!(render("--nogui").unwrap(), "--nogui");
         assert_eq!(render("-Xmx{memory_mib}M").unwrap(), "-Xmx2048M");
         assert_eq!(render("{ports.game}{ports.web}").unwrap(), "<game><web>");
+        assert_eq!(render("{settings.seed}").unwrap(), "[seed]");
         assert_eq!(render("a{password}b").unwrap(), "a{memory_mib}b");
     }
 
@@ -122,6 +129,8 @@ mod tests {
             "{{memory_mib}}",
             "{memory_mib}}",
             "$(id) {env.HOME}",
+            "{settings.}",
+            "{settings.A b}",
         ] {
             assert!(render(text).is_err(), "{text}");
         }

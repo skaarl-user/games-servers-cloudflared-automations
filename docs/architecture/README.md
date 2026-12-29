@@ -43,7 +43,7 @@ flowchart TD
 | `gsm-games` | Library | The game definitions, the sources of the server files, and the backups | `zip` |
 | `gsm-addons` | Library | The five add-ons | `igd-next` |
 | `gsmd` | Program | Connects the libraries and owns the game servers | `tokio` |
-| `gsm-cli` | Program `gsm` | The command-line interface | `clap` |
+| `gsm-cli` | Program `gsm` | The [command-line interface](../command-line.md) | `clap`, `tokio` |
 | `gsm-gui` | Program | The GUI | `iced` |
 | `gsm-launcher` | Program | Checks the isolation, starts one game server, and carries its traffic | None |
 | `gsm-helper` | Program, Windows only | The four tasks with administrator rights | None |
@@ -91,6 +91,8 @@ If the state does not permit a request of the user, the function gives an error 
 - A stop from the game itself, for example `/stop` from a player with rights, is an unexpected exit.
 - If a server does not stop in its time limit, the software asks the user. It does not stop the server by force itself.
 - When the computer stops, there is no time for a question. The daemon sends the stop command and waits as long as possible.
+  See [the end of the session](../adr/0001-process-model.md#end-of-the-session).
+- Only one daemon can use a server directory. If a server of an earlier daemon still saves its world, the start waits for it.
 
 ### Message types
 
@@ -98,16 +100,22 @@ The clients send these commands. Each command is one value of a Rust `enum`:
 
 | Group | Commands |
 |---|---|
-| Games | List |
-| Servers | List, create, install, start, stop, stop by force, update, remove, send a console command, read the log, show the password |
-| Configuration | Show with sources, set a value |
+| Daemon | Show its data, stop it |
+| Games | List, list the versions with their access method |
+| Servers | List, create, accept the agreement, install, start, stop, stop by force, update, remove |
+| Use of a server | Send a console command, read the log, show the password, make a new password |
+| Backups | Make, list, restore |
+| Configuration | Show with sources, set a value, reset a value |
 | Add-ons | List, compare with a game, start, stop, show the player steps |
 | Dependencies | List the methods, start a method |
 | Updates | Show the status, check, prepare the installation |
 
 The daemon answers each request with the number of the request. It also sends events for state changes, new log lines, and progress.
 
+- The daemon refuses the commands for add-ons and updates until Sessions 7 and 8 supply them. The answer tells this.
 - To remove a server with its worlds, the client must send the name of the server as a confirmation.
+- The client sends "accept the agreement" only after the user accepted it. The daemon compares the address with the game definition.
+- The list of the servers also contains the errors of the configuration. Thus, the user can still see and stop each server.
 - `gsm-core` changes the messages into JSON and back. It rejects an unknown field and a different version of the protocol.
 - `gsm-os` carries the bytes, and makes sure that only the same user can connect.
 - Only the answer to "show the password" contains a password.
@@ -124,6 +132,17 @@ The daemon answers each request with the number of the request. It also sends ev
 | Game servers and worlds | `%LOCALAPPDATA%\<product>\servers` | `$XDG_DATA_HOME/<product>/servers` |
 | Backups of the worlds | `%LOCALAPPDATA%\<product>\backups` | `$XDG_DATA_HOME/<product>/backups` |
 | Private files, metadata, and logs | `%LOCALAPPDATA%\<product>\state` | `$XDG_STATE_HOME/<product>` |
+
+The directory `state` contains these files:
+
+| Path | Contents |
+|---|---|
+| `daemon.log`, `daemon.old.log` | The log of the daemon |
+| `downloads/` | Incomplete downloads. The daemon deletes them at its start. |
+| `servers/<name>/installed.json` | The version, and the hash of each server file |
+| `servers/<name>/accepted-agreement` | The address of the agreement that the user accepted |
+| `servers/<name>/password` | The password for the players |
+| `servers/<name>/console.log`, `console.old.log` | The output of the server |
 
 The [rules for the server files and the backups](../adr/0006-game-servers-as-data.md#sources-of-the-server-files) are in ADR 0006.
 
@@ -145,7 +164,7 @@ The [rules for the server files and the backups](../adr/0006-game-servers-as-dat
 
 | System | Result |
 |---|---|
-| Arch Linux | Fully feasible. A `systemd` user service with lingering operates without a signed-in user. |
+| Arch Linux | Fully feasible. A `systemd` user service with lingering operates without a signed-in user. Session 9 adds this service to the package. |
 | Windows 11 | Feasible while a user is signed in. Operation before sign-in needs a Windows service, and it is not in the first release. |
 
 ## Errors and logs
@@ -162,7 +181,8 @@ The [rules for the server files and the backups](../adr/0006-game-servers-as-dat
 | Core | All states, all configuration rules, and each game definition | Cloud environment |
 | Update | All attacks in the [experiments](../research/architecture-experiments.md#signed-updates), with test keys | Cloud environment |
 | Isolation | All attacks of [ADR 0011](../adr/0011-game-server-isolation.md#isolation-tests), with a [test program](../setup/isolation-tests.md) and the real game servers | Container for Linux. Windows Sandbox before a merge. `rc.yml` and `release.yml` for Windows. |
-| Linux edges | Processes, the local protocol, and the daemon with a small test server | Container |
+| Linux edges | Processes, the local protocol, and the daemon with a small test server. The test starts the real three programs. | Container |
+| Windows servers | The `.msi`, and the real Minecraft and Terraria servers from the command line | `rc.yml` and `release.yml` |
 | Windows edges | Pipes, job objects, helper, installation, update, and rollback | `release.yml` |
 | GUI | The update function and the view function, without a window | Cloud environment |
 

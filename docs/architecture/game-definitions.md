@@ -22,10 +22,11 @@ The definitions are in [`crates/gsm-games/games/`](../../crates/gsm-games/games)
 | `outgoing` | `none` or `https`. The default is `none`. |
 | `agreement` | Optional: the `name` and the `url` of an agreement that the user must accept |
 | `ports` | A list of ports with an `id`, a `protocol` (`tcp`, `udp`, or `http`), and a `default` number |
+| `settings` | Optional: the settings that the user can change. See [Settings](#settings). |
 | `files` | Optional: the files that the software writes before each start |
 | `versions` | Optional: the differences of some versions. See [Version rules](#version-rules). |
 
-Only `outgoing`, `agreement`, `files`, and `versions` can be absent.
+Only `outgoing`, `agreement`, `settings`, `files`, and `versions` can be absent.
 
 ## Start
 
@@ -42,7 +43,30 @@ Only `outgoing`, `agreement`, `files`, and `versions` can be absent.
 - The Terraria server for Windows reads its commands in UTF-16. The version for Linux reads UTF-8.
   With an incorrect encoding, the server ignores the stop command and does not save the world.
 - `{memory_mib}` is the memory setting of the user. Java needs more memory than its `-Xmx` value.
-  Thus, Session 6 must set the memory limit of the isolation higher, or the definition must use a smaller value.
+  Thus, with the runtime `java`, the memory limit of the isolation is 25 % and 512 MiB higher than this setting.
+- The software reads the output of each game as UTF-8. On Windows, Java uses an older encoding without the arguments in the definition of Minecraft.
+
+## Settings
+
+Each entry of the list `settings` offers one setting to the user, for example the number of players.
+The user writes the value into `servers.<name>.settings.<id>` of the [configuration](../configuration.md#settings-of-the-games).
+
+| Key | Contents |
+|---|---|
+| `id` | The name in the configuration: `a` to `z`, `0` to `9`, and `_` |
+| `name` | The name that the user sees |
+| `new_world_only` | Optional: `true` if the game reads the value only when it makes a new world. The clients show this. |
+| `value` | The permitted values and the default. See below. |
+
+| `value.kind` | Other keys | Value in the configuration |
+|---|---|---|
+| `number` | `min`, `max`, `default` | A number in this range |
+| `choice` | `choices`: a list with an `id` and a `value` for the game. `default`: one `id`. | One `id` |
+| `text` | `max_characters`, `default` | A text with a maximum length |
+
+- A file must use each setting with the placeholder `{settings.<id>}`. If not, the definition is incorrect.
+- A text can contain only the [characters that a `properties` file permits](#files). Thus, it cannot add a line to the file.
+- Do not add a setting that decreases the security, for example the online mode of Minecraft.
 
 ## Files
 
@@ -64,6 +88,7 @@ Only `outgoing`, `agreement`, `files`, and `versions` can be absent.
 | `{memory_mib}` | The memory setting of the server | `args`, `files` |
 | `{ports.<id>}` | The port in the isolation | `args`, `files` |
 | `{password}` | The password of the server | `files` |
+| `{settings.<id>}` | A setting of the server | `files` |
 
 - A different use of braces is an error. There are no expressions.
 - `{password}` is not permitted in `args`, because other programs can see the arguments.
@@ -82,7 +107,7 @@ The software uses each rule that contains the installed version. The user cannot
 | `args` | Optional: more arguments. They are before the arguments of the start. |
 | `files` | Optional: more files, or different values for a `properties` file of the definition |
 
-- A rule cannot replace a value with a placeholder. Thus, it cannot remove the port or the password.
+- A rule cannot replace a value with a placeholder. Thus, it cannot remove the port, the password, or a setting.
 - A version is a list of numbers with dots. The comparison uses the numbers, so `1.21.9` is older than `1.21.11`.
 
 > [!IMPORTANT]
@@ -116,9 +141,6 @@ ADR 0006 also lists the source `archive`. It is not in the format, because no ga
 The owner decided on 2026-12-28 that Terraria uses the server of the Steam installation. Add `archive` when a game needs it.
 
 ## Later extensions
-
-The format does not contain settings that the user can change, for example the number of players or the difficulty.
-Session 6 adds the settings of each server, and decides how a definition offers them.
 
 Modpacks come in the release after the first. They need new sources, and a mod loader changes the start.
 The format permits this: `source` has a `kind`, and the start is a separate table. A new kind or a new optional table does not change the present definitions.

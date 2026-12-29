@@ -4,7 +4,7 @@ resolver = "3"
 
 # This is the only location of the version. Read docs/setup/builds.md before you change it.
 [workspace.package]
-version = "0.1.0-rc"
+version = "0.2.0-rc"
 edition = "2024"
 rust-version = "1.100"
 license = "AGPL-3.0-or-later"
@@ -21,6 +21,7 @@ license-exception = "LICENSE-EXCEPTION.md"
 # We examined their licenses and known defects before the first crate used them.
 [workspace.dependencies]
 gsm-core = { path = "crates/gsm-core" }
+gsm-deps = { path = "crates/gsm-deps" }
 gsm-games = { path = "crates/gsm-games" }
 gsm-net = { path = "crates/gsm-net" }
 gsm-os = { path = "crates/gsm-os" }

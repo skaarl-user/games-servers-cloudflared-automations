@@ -58,6 +58,8 @@ pub(crate) enum Report {
         /// The cause for the user.
         cause: String,
     },
+    /// A different launcher uses the server directory.
+    InUse,
     /// The launcher reached an object outside the isolation.
     NotSafe {
         /// The cause for the user.

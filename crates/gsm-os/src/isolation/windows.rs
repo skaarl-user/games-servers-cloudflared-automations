@@ -16,7 +16,7 @@ use super::{Launch, MemoryLimit, Software, StartError, failed};
 use crate::{
     formats,
     relay::Relay,
-    system::{self, Desktop, Isolated, Job, Program, Sid, VirtualDrive, rights},
+    system::{self, Desktop, Isolated, Job, Kind, Program, Sid, VirtualDrive, rights},
     unique,
 };
 
@@ -151,7 +151,7 @@ impl Isolation {
             directory: &self.directory,
             input: input.into(),
             output: output.into(),
-            isolation: Some(Isolated {
+            kind: Kind::Launcher(Isolated {
                 identity: &self.identity,
                 internet: launch.outgoing == Outgoing::Https,
                 job: &job,

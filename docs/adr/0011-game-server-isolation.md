@@ -120,6 +120,7 @@ Windows also does not tell an app the properties and the free space of its drive
 - Refuse to start if the kernel does not have Landlock ABI version 6 (Linux 6.12). Use the functions of version 10 if they are available.
 - If the computer uses `systemd`, a failure of the memory limit prevents the start.
 - If it does not use `systemd`, there is no memory limit. The software tells the user.
+- For Java, the memory limit is 25 % and 512 MiB higher than the memory setting of the user. Reason: Java needs more memory than its heap.
 - Set the host name in the isolation to `game-server`.
 
 ### Check before each start
@@ -191,9 +192,12 @@ The results are in [the experiments](../research/architecture-experiments.md#iso
 - Linux: the [isolation tests](../setup/isolation-tests.md) of the implementation pass, also with Java 25 and the real servers of Minecraft and Terraria.
 - Windows: all isolation tests passed in Windows Sandbox on 2026-12-29, with and without administrator rights.
 - Windows: the real Minecraft and Terraria servers started in the isolation, accepted a player, saved the world, and stopped.
-- Windows Sandbox had no internet access. Thus, it did not show which connections to the internet are possible.
+- Windows Server 2025, with internet access: all isolation tests passed in the [third run of `rc.yml`](https://github.com/skaarl-user/games-servers-cloudflared-automations/actions/runs/52450531804) on 2026-12-29.
+  With the rules of Terraria, the test program could not connect to the internet. With the rules of Minecraft, it could.
+  In the two cases, it could not connect to the local network.
+- Minecraft 1.16.5 with Java 8 also operated in this run. It is an example of the old versions.
 - Two other projects started Java in AppContainer on Windows 11 [6][8].
-- The tests must pass again in `rc.yml`, which has internet access, before the first release.
+- Windows Sandbox had no internet access. Thus, nobody saw the rules for the internet on Windows 11 yet.
 
 ## Sources
 

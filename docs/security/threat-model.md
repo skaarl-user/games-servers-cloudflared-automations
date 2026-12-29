@@ -108,7 +108,7 @@ A second build on a different computer would show this, if the two builds give e
 | A hacked game server changes its own program for the next start | Hostile player | SHA-256 hashes outside the isolation, and a check before each start | Other files in the server directory, such as the settings that the software does not write |
 | A world with links or a very large size enters a backup | Hostile player | Do not follow links. Limit the size and the number of files. A failure keeps the old backups. | The world itself can contain hostile data |
 | A changed backup writes files outside the world | Local program | Accept only the locations of the world. Write the files into a new directory first. | A very large backup can fill the disk |
-| A damaged world | All | Stop command first. A backup before each server update. Refuse an older server version. | A power failure |
+| A damaged world | All | Stop command first. A backup before each server update. Refuse an older server version. A lock stops two servers with the same world. | A power failure. Windows gives only some seconds at its end ([0001](../adr/0001-process-model.md#end-of-the-session)). |
 
 ### Local programs and users
 
@@ -160,7 +160,9 @@ A stable release needs a check against the applicable ASVS chapters. Record each
 
 - An unsigned `.msi` and an unsigned helper with Smart App Control.
 - The restoration of the old version by Windows Installer after a failure.
-- On Windows: the connections of an isolated game server to the internet, because Windows Sandbox had no internet access.
-  The [isolation tests](../setup/isolation-tests.md) in `rc.yml` must show this before the first release.
-- The time to save a world when Windows stops.
+- On Windows 11: the connections of an isolated game server to the internet, because Windows Sandbox had no internet access.
+  On Windows Server 2025, the [isolation tests](../setup/isolation-tests.md) showed that the rules operate.
+- The Terraria server from a real Steam library.
+- The daemon and the command line on real Windows. The [server tests](../setup/builds.md#workflows) in `rc.yml` must show this before the first release.
+- The time to save a large world when Windows stops.
 - A Quick Tunnel for TCP.

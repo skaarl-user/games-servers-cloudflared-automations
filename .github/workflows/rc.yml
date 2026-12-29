@@ -128,9 +128,31 @@ jobs:
           cargo test --locked --package gsm-deps --features installation-test --target x86_64-pc-windows-msvc
           -- --skip installs_from_files --nocapture --test-threads 1
 
+  servers:
+    name: Server tests on Windows
+    needs: windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows
+          path: dist
+      # The test installs the `.msi`, and uses the real servers of Minecraft and Terraria.
+      # The owner accepted the agreement of Minecraft for these tests.
+      - run: packaging/windows/test-servers.ps1 -Packages dist -AcceptMinecraftEula
+
   draft:
     name: Draft release
-    needs: [version, isolation, installation, windows]
+    needs: [version, isolation, installation, servers, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

@@ -127,13 +127,3 @@ pub(crate) fn add_on(dependency: Dependency) -> Option<AddOn> {
         Dependency::Tailscale => Some(AddOn::Tailscale),
     }
 }
-
-/// The name of a dependency for the user.
-pub(crate) fn name(dependency: Dependency) -> String {
-    match dependency {
-        Dependency::Java { version } => format!("Java {version}"),
-        Dependency::Xna => "the XNA Framework".to_owned(),
-        Dependency::Cloudflared => "cloudflared".to_owned(),
-        Dependency::Tailscale => "Tailscale".to_owned(),
-    }
-}

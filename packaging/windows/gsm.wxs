@@ -1,6 +1,6 @@
 <!--
-  The early test installer. It contains only the program `gsm`.
-  Its purpose is to show if Smart App Control blocks our files.
+  The early test installer. It contains the command line, the daemon, and the launcher.
+  Its purpose is to show if Smart App Control blocks our files, and to test the game servers on Windows.
   Session 9 replaces it with the full installer of ADR 0004.
 
   build.ps1 supplies the variables Version, ProgramDirectory, and RepositoryDirectory.
@@ -25,6 +25,13 @@
         <Component Id="Program">
           <File Id="gsm.exe" Source="$(ProgramDirectory)/gsm.exe" KeyPath="yes" />
         </Component>
+        <!-- `gsm` finds the daemon in its own directory, and the daemon finds the launcher there. -->
+        <Component Id="Daemon">
+          <File Id="gsmd.exe" Source="$(ProgramDirectory)/gsmd.exe" KeyPath="yes" />
+        </Component>
+        <Component Id="Launcher">
+          <File Id="gsm_launcher.exe" Name="gsm-launcher.exe" Source="$(ProgramDirectory)/gsm-launcher.exe" KeyPath="yes" />
+        </Component>
         <Component Id="License">
           <File Id="LICENSE.txt" Name="LICENSE.txt" Source="$(RepositoryDirectory)/LICENSE" KeyPath="yes" />
         </Component>
@@ -37,15 +44,18 @@
       </Directory>
     </StandardDirectory>
 
-    <!-- The user is not a coder. This shortcut starts the program in a window that stays open. -->
+    <!--
+      This shortcut opens a window in which the user can type the commands of `gsm`.
+      The window uses the directory of the user, because an open directory blocks the removal of the software.
+    -->
     <StandardDirectory Id="ProgramMenuFolder">
       <Component Id="TestShortcut">
         <Shortcut
             Id="TestShortcut"
             Name="gsm early test"
-            Description="Shows the version of gsm"
+            Description="Opens a window for the commands of gsm"
             Target="[System64Folder]cmd.exe"
-            Arguments="/d /k &quot;&quot;[INSTALLFOLDER]gsm.exe&quot; --version&quot;"
+            Arguments="/d /k &quot;path %PATH%;[INSTALLFOLDER]&amp;&amp; cd /d &quot;%USERPROFILE%&quot;&amp;&amp; gsm --version &amp;&amp; gsm --help&quot;"
             WorkingDirectory="INSTALLFOLDER" />
         <!-- The validation rule ICE43 accepts only a key of the user (HKCU) for a component with a shortcut. -->
         <RegistryValue Root="HKCU" Key="Software\gsm" Name="TestShortcut" Type="integer" Value="1" KeyPath="yes" />

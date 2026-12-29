@@ -22,7 +22,6 @@ if ((whoami.exe) -notlike '*\WDAGUtilityAccount' -or $PSScriptRoot -ne 'C:\kit')
 }
 
 $directory = "$env:ProgramFiles\gsm"
-$program = "$directory\gsm.exe"
 $shortcut = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\gsm early test.lnk"
 
 $policyKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy'
@@ -62,16 +61,26 @@ function Invoke-Installer([string] $Action) {
 # Windows gives one of these codes when Smart App Control or a different application control policy forbids a program:
 # 4551 is the general code. The other codes give the cause, for example 4559 when the cloud service is not available.
 $blockCodes = 4551, 4556, 4557, 4558, 4559, 4580, 4581, 4582
-function Invoke-Program {
-  if (-not (Test-Path $program)) { return 'NOT KNOWN (gsm is not installed)' }
-  try { $version = & $program --version } catch {
+function Invoke-Program([string] $Name, [string[]] $Options, [int] $Code, [string] $Expected) {
+  if (-not (Test-Path "$directory\$Name")) { return "NOT KNOWN ($Name is not installed)" }
+  # A program can write its message into the error output. This must not stop the function.
+  $ErrorActionPreference = 'Continue'
+  try { $output = @('' | & "$directory\$Name" @Options 2>&1 | ForEach-Object { "$_" }) -join ' ' } catch {
     $cause = $_.Exception
     while ($cause.InnerException) { $cause = $cause.InnerException }
-    $code = $cause.PSObject.Properties['NativeErrorCode']
-    if ($code -and $blockCodes -contains $code.Value) { return "BLOCKED (code $($code.Value))" }
+    $native = $cause.PSObject.Properties['NativeErrorCode']
+    if ($native -and $blockCodes -contains $native.Value) { return "BLOCKED (code $($native.Value))" }
     return "FAILED ($($cause.Message))"
   }
-  if ($LASTEXITCODE -eq 0 -and $version -match '^gsm \d') { "OK ($version)" } else { "FAILED (code $LASTEXITCODE)" }
+  if ($LASTEXITCODE -eq $Code -and $output -match $Expected) { 'OK' } else { "FAILED (code $LASTEXITCODE) $output" }
+}
+
+# Each program has a safe start. The daemon ends after ten seconds without a client.
+# The launcher needs a task from the daemon. Without this task, it shows an error and ends.
+function Show-Programs([string] $Requested) {
+  Show-Result 'Start of gsm' $Requested { Invoke-Program 'gsm.exe' '--version' 0 '^gsm \d' }
+  Show-Result 'Start of gsmd' $Requested { Invoke-Program 'gsmd.exe' @() 0 '^$' }
+  Show-Result 'Start of gsm-launcher' $Requested { Invoke-Program 'gsm-launcher.exe' @() 1 'only the daemon can start this program' }
 }
 
 function Remove-Product {
@@ -109,14 +118,14 @@ Write-Output "Windows:  $((Get-CimInstance Win32_OperatingSystem).Version)"
 $requested = (Get-ItemProperty $policyKey).$policyValue
 Write-Output "Smart App Control at the start: $(Get-ControlState) (value in the registry: $requested)", ''
 
-$format = '{0,-14} {1,-18} {2}'
+$format = '{0,-21} {1,-18} {2}'
 Write-Output ($format -f 'Test', 'Smart App Control', 'Result')
 Show-Result 'Installation' On { Invoke-Installer '/i' }
 # The subsequent tests start without the product.
 if (Test-Path $directory) { Show-Result 'Removal' Off { Remove-Product } }
 Show-Result 'Installation' Off { Invoke-Installer '/i' }
-Show-Result 'Start of gsm' Off { Invoke-Program }
-Show-Result 'Start of gsm' On { Invoke-Program }
+Show-Programs Off
+Show-Programs On
 Show-Result 'Removal' Off { Remove-Product }
 
 # Smart App Control needs the internet to ask its cloud service. Windows needs some time to find the internet.

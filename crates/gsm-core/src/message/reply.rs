@@ -1,11 +1,13 @@
+use std::{collections::BTreeMap, fmt::Write as _};
+
 use serde::{Deserialize, Serialize};
 use toml::Value;
 
 use crate::{
     addon::{AccessMethod, Comparison},
-    config::{GameId, ServerName},
+    config::{Access, GameId, PlayerPort, ServerName},
     dependency::{Dependency, InstallationMethod},
-    game::{AccessControl, Agreement, GameDefinition, Port},
+    game::{AccessControl, Agreement, GameDefinition, Port, Setting, Version},
     server::Status,
     text::{LogLine, Secret},
 };
@@ -41,14 +43,28 @@ pub enum DaemonMessage {
 pub enum Reply {
     /// The daemon accepted the command. An [`Event`] shows the result of longer work.
     Accepted,
+    /// The data of the daemon.
+    Daemon {
+        /// The version of the software.
+        version: String,
+    },
     /// The games that the software supports on this computer.
     Games(Vec<GameSummary>),
+    /// The versions of a game. The newest version is the first.
+    Versions(Vec<VersionSummary>),
     /// The game servers.
-    Servers(Vec<ServerSummary>),
+    Servers {
+        /// The servers of the last correct configuration.
+        servers: Vec<ServerSummary>,
+        /// The errors of the present configuration. No server can start until the user corrects them.
+        problem: Option<String>,
+    },
     /// The newest lines of a log, with a maximum of [`MAX_LOG_LINES`]. The newest line is the last.
     Log(Vec<LogLine>),
     /// The password that the players need.
     Password(#[serde(serialize_with = "Secret::serialize_exposed")] Secret),
+    /// The backups of a server. The newest backup is the first.
+    Backups(Vec<BackupSummary>),
     /// All settings.
     Config(Vec<ConfigEntry>),
     /// The access methods of the selected add-ons.
@@ -63,7 +79,12 @@ pub enum Reply {
     /// The steps for each player.
     PlayerSteps(PlayerSteps),
     /// The installation methods on this computer.
-    InstallationMethods(Vec<InstallationMethod>),
+    InstallationMethods {
+        /// The methods that the user can select.
+        methods: Vec<InstallationMethod>,
+        /// The causes why other methods are not available at this time.
+        problems: Vec<String>,
+    },
     /// The status of the software updates.
     Update(UpdateStatus),
 }
@@ -86,7 +107,14 @@ pub enum Event {
         /// The cause, and what the user can do.
         message: String,
     },
-    /// The progress of an installation, a backup, or an update of a server.
+    /// The user must know this about a server, but it is not a problem.
+    ServerNotice {
+        /// The server.
+        server: ServerName,
+        /// The text for the user.
+        message: String,
+    },
+    /// The progress of an installation or an update of a server.
     Progress {
         /// The server.
         server: ServerName,
@@ -129,6 +157,8 @@ pub struct GameSummary {
     pub agreement: Option<Agreement>,
     /// The ports for the players.
     pub ports: Vec<Port>,
+    /// The settings that the user can change.
+    pub settings: Vec<Setting>,
 }
 
 impl From<&GameDefinition> for GameSummary {
@@ -139,8 +169,33 @@ impl From<&GameDefinition> for GameSummary {
             access: game.access,
             agreement: game.agreement.clone(),
             ports: game.ports.clone(),
+            settings: game.settings.clone(),
         }
     }
+}
+
+/// One version of a game.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VersionSummary {
+    /// The version.
+    pub version: Version,
+    /// The method that keeps strangers out of a server with this version.
+    pub access_control: AccessControl,
+}
+
+/// One backup of the worlds of a server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BackupSummary {
+    /// The number of the backup. It is also the time of the backup, in milliseconds after 1970.
+    pub backup: u64,
+    /// The version of the server when the software made the backup.
+    pub version: Version,
+    /// The size of the backup file.
+    pub bytes: u64,
+    /// The backup file for the user.
+    pub path: String,
 }
 
 /// The data of one game server.
@@ -151,10 +206,20 @@ pub struct ServerSummary {
     pub server: ServerName,
     /// The game.
     pub game: GameId,
-    /// The version of the installed server files, if the source gives it.
-    pub version: Option<String>,
     /// The state.
     pub status: Status,
+    /// The version of the installed server files.
+    pub version: Option<Version>,
+    /// The method that keeps strangers out of the installed version.
+    pub access_control: Option<AccessControl>,
+    /// The computers that can connect directly.
+    pub access: Access,
+    /// The port for the players.
+    pub port: PlayerPort,
+    /// The agreement that the user must accept before the installation. `None` if nothing is missing.
+    pub missing_agreement: Option<Agreement>,
+    /// The program of a different vendor that the user must install before the start. `None` if nothing is missing.
+    pub missing_dependency: Option<Dependency>,
 }
 
 /// One value of the final configuration.
@@ -167,6 +232,28 @@ pub struct ConfigEntry {
     pub value: Value,
     /// The word `default`, or the file and the line that contain the value.
     pub source: String,
+}
+
+impl ConfigEntry {
+    /// Writes settings in the TOML format.
+    ///
+    /// With `sources`, a comment after each value shows its source.
+    #[must_use]
+    pub fn to_toml(entries: &[Self], sources: bool) -> String {
+        let mut tables: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+        for entry in entries {
+            let (table, name) = entry.key.rsplit_once('.').unwrap_or(("", &entry.key));
+            let mut line = format!("{name} = {}", entry.value);
+            if sources {
+                // A write to a `String` cannot fail.
+                let _ = write!(line, "  # {}", entry.source);
+            }
+            tables.entry(table).or_default().push(line);
+        }
+        let tables = tables.into_iter();
+        let tables = tables.map(|(table, lines)| format!("[{table}]\n{}\n", lines.join("\n")));
+        tables.collect::<Vec<_>>().join("\n")
+    }
 }
 
 impl From<&crate::config::Entry> for ConfigEntry {

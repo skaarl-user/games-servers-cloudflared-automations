@@ -28,7 +28,7 @@ Before each published build, do these steps on `develop`:
 If a draft release is incorrect, delete the draft before you use its version again. Nobody received this version.
 GitHub refuses the tag of an immutable release forever, also after its deletion [1].
 
-After the build, [`packaging/windows/test-msi.ps1`](../../packaging/windows/test-msi.ps1) compares the version in the file name, the `.msi`, and the program.
+After the build, [`packaging/windows/test-msi.ps1`](../../packaging/windows/test-msi.ps1) compares the version in the file name, the `.msi`, `gsm`, and the daemon.
 The update manifest does not exist yet. Session 8 or 9 adds its version to this comparison.
 
 ## Workflows
@@ -36,10 +36,11 @@ The update manifest does not exist yet. Session 8 or 9 adds its version to this 
 | Job | `rc.yml` | `release.yml` | Contents |
 |---|---|---|---|
 | Version check | Yes | Yes | See above |
-| Checks | No | Yes | The container build, `scripts/check.sh`, and the SBOM |
+| Checks | No | Yes | The container build, `scripts/check.sh`, and one SBOM for each program |
 | Isolation tests on Windows | Yes | Yes | The [isolation tests](isolation-tests.md) with Java 25, Java 8, and the servers of Minecraft and Terraria. `rc.yml` also does the unit tests of `gsm-os` and `gsm-games`. |
 | Installation tests on Windows | Yes | Yes | The [installation tests](installation-tests.md) with `winget` and with the installers of the publishers |
 | Windows build | Yes | Yes | The `.msi`, its installation, and its removal. `release.yml` also does all tests on Windows. |
+| Server tests on Windows | Yes | Yes | The installation of the `.msi`. Then the commands of `gsm` use the real servers of Minecraft and Terraria ([`test-servers.ps1`](../../packaging/windows/test-servers.ps1)). |
 | Draft release | Yes | Yes | A GitHub attestation, `SHA256SUMS`, and the draft |
 
 - A failed job stops all subsequent jobs. The workflow then makes no draft release.
@@ -62,8 +63,9 @@ Reason: only a token with the permission "Workflows" can make the draft release,
 
 ## Early test of the `.msi`
 
-The first `.msi` contains only the program `gsm`. This program shows its version and its configuration.
+The early `.msi` contains the programs `gsm`, `gsmd`, and `gsm-launcher`. It has no GUI, no add-ons, and no updater.
 The test shows if Smart App Control blocks our files. See the [research](../research/windows-trust.md#smart-app-control).
+It also lets a person host the game servers from the [command line](../command-line.md).
 
 ### Steps for the owner
 
@@ -86,11 +88,12 @@ The test shows if Smart App Control blocks our files. See the [research](../rese
 6. Open **gsm early test** in the start menu.
 7. Tell the owner the state from step 2, and what you saw in each step.
 
-**Correct result:** a window shows `gsm` and the version.
+**Correct result:** a window shows `gsm`, the version, and the list of the commands.
+You can type the commands of the [user guide](../command-line.md) into this window.
 
 If Smart App Control blocks a file, it shows a message without the option "Run anyway". Stop then, and do not disable Smart App Control.
 
-To remove the software, open **Settings**, **Apps**, **Installed apps**. Then remove **gsm (early test)**.
+To remove the software, stop the servers with `gsm daemon stop`, and close the window. Then open **Settings**, **Apps**, **Installed apps**. Then remove **gsm (early test)**.
 
 ## Sources
 

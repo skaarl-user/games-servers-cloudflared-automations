@@ -465,16 +465,19 @@ dependencies = [
 
 [[package]]
 name = "gsm-cli"
-version = "0.1.0-rc"
+version = "0.2.0-rc"
 dependencies = [
  "clap",
  "gsm-core",
+ "gsm-os",
  "tempfile",
+ "tokio",
+ "toml",
 ]
 
 [[package]]
 name = "gsm-core"
-version = "0.1.0-rc"
+version = "0.2.0-rc"
 dependencies = [
  "serde",
  "serde_json",
@@ -483,7 +486,7 @@ dependencies = [
 
 [[package]]
 name = "gsm-deps"
-version = "0.1.0-rc"
+version = "0.2.0-rc"
 dependencies = [
  "gsm-core",
  "gsm-net",
@@ -497,7 +500,7 @@ dependencies = [
 
 [[package]]
 name = "gsm-games"
-version = "0.1.0-rc"
+version = "0.2.0-rc"
 dependencies = [
  "aws-lc-rs",
  "gsm-core",
@@ -514,7 +517,7 @@ dependencies = [
 
 [[package]]
 name = "gsm-launcher"
-version = "0.1.0-rc"
+version = "0.2.0-rc"
 dependencies = [
  "gsm-core",
  "gsm-games",
@@ -528,7 +531,7 @@ dependencies = [
 
 [[package]]
 name = "gsm-net"
-version = "0.1.0-rc"
+version = "0.2.0-rc"
 dependencies = [
  "aws-lc-rs",
  "bytes",
@@ -546,7 +549,7 @@ dependencies = [
 
 [[package]]
 name = "gsm-os"
-version = "0.1.0-rc"
+version = "0.2.0-rc"
 dependencies = [
  "gsm-core",
  "interprocess",
@@ -558,6 +561,21 @@ dependencies = [
  "thiserror",
  "tokio",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "gsmd"
+version = "0.2.0-rc"
+dependencies = [
+ "aws-lc-rs",
+ "gsm-core",
+ "gsm-deps",
+ "gsm-games",
+ "gsm-net",
+ "gsm-os",
+ "tempfile",
+ "tokio",
+ "toml",
 ]
 
 [[package]]

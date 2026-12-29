@@ -1,6 +1,6 @@
 # 0006: Game servers as data
 
-- Status: Accepted by the owner on 2026-12-28. Changed in Session 5: the sources, the version rules, and the details of the backups.
+- Status: Accepted by the owner on 2026-12-28. Changed in Session 5: the sources, the version rules, and the details of the backups. Changed in Session 6: the settings.
 - Date: 2026-12-28
 
 ## Context
@@ -65,6 +65,8 @@ enable-rcon = "false"
 - Each value in braces comes from a fixed list. There are no expressions and no shell.
 - The software starts the program directly with a list of arguments, and always in isolation ([ADR 0011](0011-game-server-isolation.md)).
 - The software rejects an unknown key in a game definition.
+- The definition also lists the [settings](../architecture/game-definitions.md#settings) that the user can change. There are three types: a number, a choice, and a text.
+- The user cannot change other values of the game. Each new setting needs a review, because it could decrease the security.
 
 ### Sources of the server files
 
@@ -115,7 +117,7 @@ Mojang names Java 16 for the versions 1.17 and 1.17.1. This version of Java gets
 - A game server listens only in its isolation. The daemon opens the port for the players.
 - This port is only on `127.0.0.1` until the user selects a different access.
 - Minecraft uses the allowlist and online mode, other than in the [old versions](#old-versions-of-minecraft). Terraria gets a random password.
-- The user must accept the Minecraft agreement. The software never accepts it without the user.
+- The user must accept the Minecraft agreement for each server. The software never accepts it without the user.
 - The software keeps passwords in private files. It does not put them on a command line.
 
 ### Updates and backups
@@ -134,7 +136,7 @@ Mojang names Java 16 for the versions 1.17 and 1.17.1. This version of Java gets
 - A new game with the same functions needs only one new file and its tests.
 - A user cannot add a game in the first release.
 - The data of Mojang gives the Java version for each server. Minecraft 26.4.1 needs Java 25.
-- On Windows, the Terraria server needs the XNA Framework of Microsoft ([research](../research/dependency-installation.md#xna-framework-on-windows-11)).
+- On Windows, the Terraria server needs the XNA Framework of Microsoft ([research](../research/dependency-installation.md#xna-framework)).
 - The first release supports only the normal Minecraft server. Mods and other server types can come later.
 
 ## Sources

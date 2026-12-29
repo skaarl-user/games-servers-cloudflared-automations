@@ -1,6 +1,12 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+};
 
 use serde::{Deserialize, Serialize};
+use toml::Value;
+
+use crate::game::GameDefinition;
 
 /// The final configuration of the software.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -37,7 +43,7 @@ impl Default for Daemon {
 }
 
 /// The quantity of messages in the log.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum LogLevel {
     /// Only errors.
@@ -141,8 +147,12 @@ pub struct Server {
     pub game: GameId,
     /// The computers that can connect to the port of the daemon. The default is `this-computer`.
     pub access: Access,
-    /// The maximum memory of the game server in MiB. The default is 2048.
+    /// The memory for the game in MiB. The default is 2048.
     pub memory_mib: MemoryMib,
+    /// The port for the players. The default is the normal port of the game.
+    pub port: PlayerPort,
+    /// The settings that the game definition offers. All of them have a value.
+    pub settings: BTreeMap<SettingId, SettingValue>,
 }
 
 /// The computers that can connect to a game server.
@@ -234,7 +244,140 @@ impl From<GameId> for String {
     }
 }
 
-/// The maximum memory of a game server in MiB.
+/// The port of the daemon for the players of one game server.
+///
+/// Linux permits a port below 1024 only to an administrator. Thus, the software does not use these ports.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(try_from = "u16", into = "u16")]
+pub struct PlayerPort(u16);
+
+impl PlayerPort {
+    const MIN: u16 = 1024;
+
+    /// The port number.
+    #[must_use]
+    pub fn get(self) -> u16 {
+        self.0
+    }
+
+    /// The first port from this one that is not in `used`. `None` if all ports are in the list.
+    ///
+    /// ```
+    /// use gsm_core::config::PlayerPort;
+    ///
+    /// let port = |number| PlayerPort::try_from(number).unwrap();
+    /// let used = [port(25565), port(25566)].into();
+    /// assert_eq!(port(25565).first_free(&used), Some(port(25567)));
+    /// assert_eq!(port(7777).first_free(&used), Some(port(7777)));
+    /// ```
+    #[must_use]
+    pub fn first_free(self, used: &BTreeSet<Self>) -> Option<Self> {
+        (self.0..=u16::MAX)
+            .map(Self)
+            .find(|port| !used.contains(port))
+    }
+}
+
+impl TryFrom<u16> for PlayerPort {
+    type Error = String;
+
+    fn try_from(port: u16) -> Result<Self, Self::Error> {
+        if port >= Self::MIN {
+            Ok(Self(port))
+        } else {
+            Err(format!(
+                "{port} is not a permitted port. Use a number from {} to {}",
+                Self::MIN,
+                u16::MAX
+            ))
+        }
+    }
+}
+
+impl From<PlayerPort> for u16 {
+    fn from(port: PlayerPort) -> Self {
+        port.0
+    }
+}
+
+/// The identifier of a setting in a game definition, for example `max_players`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct SettingId(String);
+
+impl SettingId {
+    /// The identifier as text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for SettingId {
+    type Error = String;
+
+    fn try_from(id: String) -> Result<Self, Self::Error> {
+        let is_permitted =
+            |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_';
+        if !id.is_empty() && id.bytes().all(is_permitted) {
+            Ok(Self(id))
+        } else {
+            Err(format!(
+                "`{id}` is not a permitted name of a setting. Use `a` to `z`, `0` to `9`, and `_`"
+            ))
+        }
+    }
+}
+
+impl From<SettingId> for String {
+    fn from(id: SettingId) -> Self {
+        id.0
+    }
+}
+
+impl fmt::Display for SettingId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+/// The value of a setting of a game. The game definition tells which values are permitted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "Value", into = "Value")]
+pub enum SettingValue {
+    /// A number.
+    Number(u32),
+    /// A text, or the name of a choice.
+    Text(String),
+}
+
+impl TryFrom<Value> for SettingValue {
+    type Error = String;
+
+    fn try_from(value: Value) -> Result<Self, Self::Error> {
+        match value {
+            Value::Integer(number) => u32::try_from(number)
+                .map(Self::Number)
+                .map_err(|_| format!("{number} is out of range")),
+            Value::String(text) => Ok(Self::Text(text)),
+            _ => Err("use a number, or a text in quotation marks".to_owned()),
+        }
+    }
+}
+
+impl From<SettingValue> for Value {
+    fn from(value: SettingValue) -> Self {
+        match value {
+            SettingValue::Number(number) => number.into(),
+            SettingValue::Text(text) => text.into(),
+        }
+    }
+}
+
+/// The memory for a game in MiB.
+///
+/// For a Java game, it is the maximum of the Java heap. [`StartPlan::memory_limit`](crate::game::StartPlan::memory_limit)
+/// is the limit of the isolation, and it is higher.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(try_from = "u32", into = "u32")]
 pub struct MemoryMib(u32);
@@ -248,6 +391,11 @@ impl MemoryMib {
     #[must_use]
     pub fn get(self) -> u32 {
         self.0
+    }
+
+    /// Adds memory. The result is not more than the largest permitted value.
+    pub(crate) fn plus(self, mib: u32) -> Self {
+        Self(self.0.saturating_add(mib).min(Self::MAX))
     }
 }
 
@@ -290,6 +438,8 @@ struct PartialServer {
     game: Option<GameId>,
     access: Access,
     memory_mib: MemoryMib,
+    port: Option<PlayerPort>,
+    settings: BTreeMap<SettingId, SettingValue>,
 }
 
 impl Default for PartialServer {
@@ -298,30 +448,39 @@ impl Default for PartialServer {
             game: None,
             access: Access::ThisComputer,
             memory_mib: MemoryMib::DEFAULT,
+            port: None,
+            settings: BTreeMap::new(),
         }
     }
 }
 
-/// Makes the final configuration, or lists the keys of the missing values.
-pub(crate) fn complete(partial: PartialConfig) -> Result<Config, Vec<[String; 3]>> {
-    let mut missing = Vec::new();
+/// A value that is incorrect together with the other values.
+#[derive(Debug)]
+pub(crate) struct Problem {
+    pub(crate) key: Vec<String>,
+    pub(crate) message: String,
+}
+
+/// Makes the final configuration, or lists the incorrect and missing values.
+pub(crate) fn complete(
+    partial: PartialConfig,
+    games: &[GameDefinition],
+) -> Result<Config, Vec<Problem>> {
+    let mut problems = Vec::new();
     let mut servers = BTreeMap::new();
     for (name, server) in partial.servers {
-        match server.game {
-            Some(game) => {
-                servers.insert(
-                    name,
-                    Server {
-                        game,
-                        access: server.access,
-                        memory_mib: server.memory_mib,
-                    },
-                );
+        match server.complete(games) {
+            Ok(server) => {
+                servers.insert(name, server);
             }
-            None => missing.push(["servers".to_owned(), name.into(), "game".to_owned()]),
+            Err(found) => problems.extend(found.into_iter().map(|problem| {
+                let table = ["servers".to_owned(), name.as_str().to_owned()];
+                let key = table.into_iter().chain(problem.key).collect();
+                Problem { key, ..problem }
+            })),
         }
     }
-    if missing.is_empty() {
+    if problems.is_empty() {
         Ok(Config {
             daemon: partial.daemon,
             network: partial.network,
@@ -330,7 +489,45 @@ pub(crate) fn complete(partial: PartialConfig) -> Result<Config, Vec<[String; 3]
             servers,
         })
     } else {
-        Err(missing)
+        Err(problems)
+    }
+}
+
+impl PartialServer {
+    /// Adds the defaults of the game. The keys of the problems are relative to the table of the server.
+    fn complete(self, games: &[GameDefinition]) -> Result<Server, Vec<Problem>> {
+        let game_problem = |message| {
+            let key = vec!["game".to_owned()];
+            Err(vec![Problem { key, message }])
+        };
+        let Some(id) = self.game else {
+            return game_problem("this value is necessary, but no file sets it".to_owned());
+        };
+        let Some(game) = games.iter().find(|game| game.id == id) else {
+            let known: Vec<_> = games
+                .iter()
+                .map(|game| format!("`{}`", game.id.as_str()))
+                .collect();
+            return game_problem(format!(
+                "the software does not know the game `{}`. Use one of these: {}",
+                id.as_str(),
+                known.join(", ")
+            ));
+        };
+        let settings = game.complete_settings(self.settings).map_err(|problems| {
+            let problems = problems.into_iter().map(|(id, message)| Problem {
+                key: vec!["settings".to_owned(), id.into()],
+                message,
+            });
+            problems.collect::<Vec<_>>()
+        })?;
+        Ok(Server {
+            game: id,
+            access: self.access,
+            memory_mib: self.memory_mib,
+            port: self.port.unwrap_or(game.player_port().default),
+            settings,
+        })
     }
 }
 
@@ -378,6 +575,39 @@ mod tests {
             "a23456789012345678901234567890123",
         ] {
             assert!(ServerName::try_from(name.to_owned()).is_err(), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_port_for_players_needs_no_administrator() {
+        assert_eq!(PlayerPort::try_from(1024).unwrap().get(), 1024);
+        for port in [0, 80, 1023] {
+            assert!(PlayerPort::try_from(port).is_err(), "{port}");
+        }
+        let last = PlayerPort::try_from(u16::MAX).unwrap();
+        assert_eq!(last.first_free(&[last].into()), None);
+    }
+
+    #[test]
+    fn a_setting_is_a_number_or_a_text() {
+        for (value, expected) in [
+            (Value::from(8), SettingValue::Number(8)),
+            (Value::from("easy"), SettingValue::Text("easy".to_owned())),
+        ] {
+            assert_eq!(SettingValue::try_from(value.clone()).unwrap(), expected);
+            assert_eq!(Value::from(expected), value);
+        }
+        for value in [
+            Value::from(-1),
+            Value::from(4_294_967_296_i64),
+            Value::from(true),
+            Value::from(1.5),
+            Value::from(vec!["a"]),
+        ] {
+            assert!(SettingValue::try_from(value.clone()).is_err(), "{value}");
+        }
+        for id in ["", "a-b", "A", "a b", "a.b", "../a"] {
+            assert!(SettingId::try_from(id.to_owned()).is_err(), "{id}");
         }
     }
 
