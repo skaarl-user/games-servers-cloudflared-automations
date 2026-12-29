@@ -33,7 +33,8 @@ pub(crate) const SETTINGS: &str = "settings.txt";
 /// The link that the attacker tries to make.
 pub(crate) const LINK: &str = "link";
 
-const NETWORK_LIMIT: Duration = Duration::from_secs(3);
+/// The time for one connection. Windows gives no answer to a refused connection.
+pub(crate) const NETWORK_LIMIT: Duration = Duration::from_secs(3);
 /// More memory than the limit of the test.
 const TOO_MUCH_MEMORY: usize = 1024 * 1024 * 1024;
 

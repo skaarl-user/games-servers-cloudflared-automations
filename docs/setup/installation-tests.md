@@ -45,6 +45,7 @@ cargo test --release --locked --no-run --package gsm-os --package gsm-deps --all
 ## GitHub
 
 The job "Installation tests on Windows" of `rc.yml` and `release.yml` does the second test on Windows Server 2025.
+`rc.yml` does not repeat the job if it passed before with the same files. See [tests that passed before](builds.md#tests-that-passed-before).
 If this job fails, the workflow makes no draft release. See [builds](builds.md#workflows).
 
 GitHub permits only 60 requests in one hour from one address without an account [1]. Other users can have the same address as the build computer.

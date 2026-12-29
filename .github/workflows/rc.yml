@@ -18,14 +18,20 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
+      actions: read
       # The check only reads. But GitHub shows draft releases only to a token that can write.
       contents: write
     outputs:
       version: ${{ steps.check.outputs.version }}
+      # The address of the earlier run in which this test passed with the same files. If it is empty, do the test.
+      isolation: ${{ steps.before.outputs.isolation }}
+      installation: ${{ steps.before.outputs.installation }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # `passed-before.sh` compares the files with earlier commits.
+          fetch-depth: 0
       - id: check
         env:
           GH_TOKEN: ${{ github.token }}
@@ -34,6 +40,19 @@ jobs:
         run: |
           version=$(scripts/check-version.sh "$GITHUB_REF_NAME")
           echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+      - id: before
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUSTUP_TOOLCHAIN: stable
+        run: |
+          isolation=$(scripts/passed-before.sh "Isolation tests on Windows" gsm-launcher \
+            packaging/windows/test-isolation.ps1)
+          installation=$(scripts/passed-before.sh "Installation tests on Windows" gsm-deps)
+          printf 'isolation=%s\ninstallation=%s\n' "$isolation" "$installation" >>"$GITHUB_OUTPUT"
+          {
+            echo "- Isolation tests: ${isolation:-this run does them}"
+            echo "- Installation tests: ${installation:-this run does them}"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
   windows:
     name: Windows build
@@ -56,6 +75,8 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/registry/index
           key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      # This job compiles all programs one time. The other jobs use the results.
+      # The `.msi` comes first, from a clean computer. No cache supplies a compiled file to it.
       - run: packaging/windows/build.ps1
       - run: packaging/windows/test-msi.ps1 -Version $env:VERSION
         env:
@@ -66,73 +87,69 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 5
+      # The test programs use the compiled dependencies again. The `.msi` is complete, and this step cannot change it.
+      - run: packaging/windows/build-tests.ps1
+        if: needs.version.outputs.isolation == '' || needs.version.outputs.installation == ''
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: isolation-tests
+          path: target/test-programs/isolation/
+          if-no-files-found: error
+          retention-days: 5
+        if: needs.version.outputs.isolation == '' || needs.version.outputs.installation == ''
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installation-tests
+          path: target/test-programs/installation/
+          if-no-files-found: error
+          retention-days: 5
+        if: needs.version.outputs.isolation == '' || needs.version.outputs.installation == ''
 
   isolation:
     name: Isolation tests on Windows
-    needs: version
-    runs-on: windows-2025
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    defaults:
-      run:
-        shell: pwsh
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # The cache contains only downloaded source code, and no compiled files.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/cache
-            ~/.cargo/registry/index
-          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
-      - run: cargo test --locked --package gsm-os --package gsm-games --target x86_64-pc-windows-msvc
-      - run: >-
-          cargo build --release --locked --package gsm-launcher --features isolation-test
-          --target x86_64-pc-windows-msvc
-        # This step and the next step also start after a failed test. Thus, one run shows all defects.
-        # The job stays failed.
-        if: ${{ !cancelled() }}
-      # The owner accepted the agreement of Minecraft for these tests.
-      # Windows PowerShell does this test, as in the Sandbox. In PowerShell 7, the command `New-LocalUser` can fail:
-      # https://github.com/PowerShell/PowerShell/issues/18624
-      - run: packaging/windows/test-isolation.ps1 -Programs target/x86_64-pc-windows-msvc/release -AcceptMinecraftEula
-        shell: powershell
-        if: ${{ !cancelled() }}
-
-  installation:
-    name: Installation tests on Windows
-    needs: version
+    needs: [version, windows]
+    # The job "Version check" examines if this test already passed with the same files.
+    if: needs.version.outputs.isolation == ''
     runs-on: windows-2025
     timeout-minutes: 30
     permissions:
       contents: read
-    defaults:
-      run:
-        shell: pwsh
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The cache contains only downloaded source code, and no compiled files.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: |
-            ~/.cargo/registry/cache
-            ~/.cargo/registry/index
-          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          name: isolation-tests
+          path: programs
+      # The test also starts the unit tests of `gsm-os` and `gsm-games`.
+      # The owner accepted the agreement of Minecraft for these tests.
+      # Windows PowerShell does this test, as in the Sandbox. In PowerShell 7, the command `New-LocalUser` can fail:
+      # https://github.com/PowerShell/PowerShell/issues/18624
+      - run: packaging/windows/test-isolation.ps1 -Programs programs -AcceptMinecraftEula
+        shell: powershell
+
+  installation:
+    name: Installation tests on Windows
+    needs: [version, windows]
+    if: needs.version.outputs.installation == ''
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installation-tests
+          path: programs
       # The test installs the real programs with `winget` and with the installers of the publishers.
-      - run: >-
-          cargo test --locked --package gsm-deps --features installation-test --target x86_64-pc-windows-msvc
-          -- --skip installs_from_files --nocapture --test-threads 1
+      - run: programs/gsm-deps-tests.exe --skip installs_from_files --nocapture --test-threads 1
+        shell: pwsh
 
   servers:
     name: Server tests on Windows
     needs: windows
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
       contents: read
     defaults:
@@ -153,6 +170,8 @@ jobs:
   draft:
     name: Draft release
     needs: [version, isolation, installation, servers, windows]
+    # A skipped test must not stop this job, because the test passed before. A failed job stops it.
+    if: ${{ !cancelled() && !failure() && needs.windows.result == 'success' && needs.servers.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -165,8 +184,9 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          # Only this artifact. The test programs must not go into a release.
+          name: windows
           path: dist
-          merge-multiple: true
       # SLSA build provenance. The script of the owner verifies it before the signature.
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
