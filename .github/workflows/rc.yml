@@ -92,8 +92,15 @@ jobs:
       - run: >-
           cargo build --release --locked --package gsm-launcher --features isolation-test
           --target x86_64-pc-windows-msvc
+        # This step and the next step also start after a failed test. Thus, one run shows all defects.
+        # The job stays failed.
+        if: ${{ !cancelled() }}
       # The owner accepted the agreement of Minecraft for these tests.
+      # Windows PowerShell does this test, as in the Sandbox. In PowerShell 7, the command `New-LocalUser` can fail:
+      # https://github.com/PowerShell/PowerShell/issues/18624
       - run: packaging/windows/test-isolation.ps1 -Programs target/x86_64-pc-windows-msvc/release -AcceptMinecraftEula
+        shell: powershell
+        if: ${{ !cancelled() }}
 
   draft:
     name: Draft release
