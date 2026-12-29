@@ -1,6 +1,7 @@
 //! The tests with real programs: Java 25, the Minecraft server, and the Terraria server.
 
 use std::{
+    collections::BTreeMap,
     fs,
     io::{self, Write},
     net::SocketAddr,
@@ -11,11 +12,17 @@ use std::{
 
 use gsm_core::{
     config::MemoryMib,
-    game::{ConsoleEncoding, Outgoing},
+    game::{
+        ConsoleEncoding, GameDefinition, Outgoing, Platform, Program, RelativePath, Source,
+        StartInput, Version,
+    },
+    text::Secret,
 };
+use gsm_games::Backups;
 use gsm_os::{
     isolation::{Launch, Stop},
     relay::{Limits, Relay},
+    server_directory::ServerDirectory,
 };
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -30,8 +37,11 @@ use crate::{
     server::{expect, free_port, players, read_until, start, text},
 };
 
-/// The games make a world at their first start. This can be slow.
-const START_LIMIT: Duration = Duration::from_secs(300);
+const PLATFORM: Platform = if cfg!(windows) {
+    Platform::Windows
+} else {
+    Platform::Linux
+};
 const STOP_LIMIT: Duration = Duration::from_secs(60);
 const ANSWER_LIMIT: Duration = Duration::from_secs(10);
 
@@ -131,16 +141,29 @@ async fn operate(computer: &Computer, launch: &Launch, found: &mut Found) -> Res
     expect(world == "saved", "the world is not correct")
 }
 
-/// A real game server.
+/// A real game server. Its definition in `gsm-games` gives the start, the stop, and the location of the world.
 struct Game {
-    name: &'static str,
+    definition: GameDefinition,
     launch: Launch,
+    /// The files that the software writes before each start.
+    files: BTreeMap<RelativePath, Secret>,
     /// The first message of a player.
     greeting: &'static [u8],
     /// A part of the answer to this message.
     answer: &'static str,
     /// The file that the server writes when it saves the world. The path is in the server directory.
-    world: PathBuf,
+    world: &'static str,
+    /// A command for the console before the stop.
+    last_command: Option<&'static str>,
+}
+
+/// `Log4Shell`: an old Log4j library replaces this text in its log. An attacker could then start a program.
+const LOOKUP: &str = "say lookup:${sys:os.name}";
+
+/// Tells if the library replaced the text of [`LOOKUP`].
+fn shows_lookup(log: &str) -> bool {
+    log.lines()
+        .any(|line| line.contains("lookup:") && !line.contains("lookup:${"))
 }
 
 /// Tests the real Minecraft server.
@@ -150,125 +173,182 @@ pub(crate) async fn minecraft(
     computer: &Computer,
     java: &Path,
     files: &Path,
+    version: &Version,
     results: &mut Results,
 ) -> Result<(), String> {
-    let name = server_name("minecraft").map_err(text)?;
-    let directory = computer.server_directory(&name).map_err(text)?;
-    fs::copy(files.join("server.jar"), directory.join("server.jar")).map_err(text)?;
-    fs::write(directory.join("eula.txt"), "eula=true\n").map_err(text)?;
-    let port = free_port()?;
-    let settings = [
-        "level-name=world".to_owned(),
-        "online-mode=true".to_owned(),
-        "server-ip=127.0.0.1".to_owned(),
-        format!("server-port={port}"),
-        "view-distance=3".to_owned(),
-        "white-list=true".to_owned(),
-    ];
-    fs::write(directory.join("server.properties"), settings.join("\n")).map_err(text)?;
-    let game = Game {
-        name: "Minecraft",
-        launch: Launch {
-            name,
-            directory,
-            virtual_drive: true,
-            program: java_program(java, "java"),
-            arguments: ["-Xmx1024M", "-jar", "server.jar", "--nogui"]
-                .map(str::to_owned)
-                .into(),
-            readable: vec![java.to_owned()],
-            port,
-            outgoing: Outgoing::Https,
-            memory: MemoryMib::try_from(2048)?,
-            console_encoding: ConsoleEncoding::Utf8,
-            stop: Stop {
-                command: "stop".parse()?,
-                time_limit: STOP_LIMIT,
-            },
-        },
+    let (greeting, answer): (&[u8], _) = if *version < Version::from([1, 7]) {
+        // The request of an old game for the status. The answer contains `Minecraft` in UTF-16.
+        (b"\xfe\x01", "\0M\0i\0n\0e\0c\0r\0a\0f\0t")
+    } else {
         // A handshake for the name `localhost`, and a request for the status of the server.
-        greeting: b"\x0f\0\0\x09localhost\x63\xdd\x01\x01\0",
-        answer: "\"version\"",
-        world: PathBuf::from("world").join("level.dat"),
+        (b"\x0f\0\0\x09localhost\x63\xdd\x01\x01\0", "\"version\"")
     };
+    let mut game = Game {
+        greeting,
+        answer,
+        world: "world/level.dat",
+        last_command: Some(LOOKUP),
+        ..Game::prepare(computer, "minecraft-java", files, version)?
+    };
+    game.launch.program = java_program(java, "java");
+    game.launch.readable = vec![java.to_owned()];
+    game.launch.virtual_drive = true;
     game.test(computer, results).await;
     Ok(())
 }
 
 /// Tests the real Terraria server.
 ///
-/// `files` is the directory `Linux` or `Windows` of the server archive.
+/// `files` is the directory of the game in Steam, or the directory `Linux` or `Windows` of the server archive.
 pub(crate) async fn terraria(
     computer: &Computer,
     files: &Path,
     results: &mut Results,
 ) -> Result<(), String> {
-    let name = server_name("terraria").map_err(text)?;
-    let directory = computer.server_directory(&name).map_err(text)?;
-    copy(files, &directory).map_err(text)?;
-    fs::create_dir_all(directory.join("worlds")).map_err(text)?;
-    let port = free_port()?;
-    let world = PathBuf::from("worlds").join("test.wld");
-    let settings = [
-        format!("world={}", world.display()),
-        "worldpath=worlds".to_owned(),
-        "worldname=test".to_owned(),
-        "autocreate=1".to_owned(),
-        "banlist=banlist.txt".to_owned(),
-        "maxplayers=4".to_owned(),
-        "password=isolation-test".to_owned(),
-        "upnp=0".to_owned(),
-        format!("port={port}"),
-    ];
-    fs::write(directory.join("server.conf"), settings.join("\r\n")).map_err(text)?;
-    let (program, console_encoding) = if cfg!(windows) {
-        ("TerrariaServer.exe", ConsoleEncoding::Utf16)
-    } else {
-        ("TerrariaServer.bin.x86_64", ConsoleEncoding::Utf8)
-    };
     let game = Game {
-        name: "Terraria",
-        launch: Launch {
-            name,
-            directory,
-            virtual_drive: false,
-            program: program.into(),
-            arguments: ["-config", "server.conf", "-ip", "127.0.0.1", "-noupnp"]
-                .map(str::to_owned)
-                .into(),
-            readable: Vec::new(),
-            port,
-            outgoing: Outgoing::None,
-            memory: MemoryMib::try_from(2048)?,
-            console_encoding,
-            stop: Stop {
-                command: "exit".parse()?,
-                time_limit: STOP_LIMIT,
-            },
-        },
         // The length of the message, the type 1, and the version of the game with its length.
         greeting: b"\x0f\0\x01\x0bTerraria318",
-        // The name of the world.
-        answer: "test",
-        world,
+        // Each version answers with a short message. The second byte of its length is zero.
+        answer: "\0",
+        world: "worlds/world.wld",
+        // The definition of Terraria is the same for all versions.
+        ..Game::prepare(computer, "terraria", files, &"1".parse().map_err(text)?)?
     };
     game.test(computer, results).await;
     Ok(())
 }
 
 impl Game {
+    /// Copies the server files, and prepares the start with the definition of the game.
+    fn prepare(
+        computer: &Computer,
+        id: &str,
+        files: &Path,
+        version: &Version,
+    ) -> Result<Self, String> {
+        let definition = gsm_games::definitions()
+            .map_err(text)?
+            .into_iter()
+            .find(|game| String::from(game.id.clone()) == id)
+            .ok_or("the game has no definition")?;
+        let name = server_name(id).map_err(text)?;
+        let directory = computer.server_directory(&name).map_err(text)?;
+        let exclude = match &definition.source {
+            Source::SteamLibrary { exclude, .. } => exclude.as_slice(),
+            Source::Mojang { .. } => &[],
+        };
+        for entry in fs::read_dir(files).map_err(text)? {
+            let entry = entry.map_err(text)?;
+            if !exclude
+                .iter()
+                .any(|path| entry.file_name() == path.as_str())
+            {
+                copy(&entry.path(), &directory.join(entry.file_name())).map_err(text)?;
+            }
+        }
+        let start = definition.start.get(&PLATFORM);
+        if let Some(Program::File(program)) = start.map(|start| &start.program) {
+            ServerDirectory::open(&directory)
+                .and_then(|directory| directory.make_program(Path::new(program.as_str())))
+                .map_err(text)?;
+        }
+        let port = free_port()?;
+        let ports = definition
+            .ports
+            .iter()
+            .map(|other| (other.id.clone(), port));
+        let plan = definition
+            .plan_start(&StartInput {
+                platform: PLATFORM,
+                version,
+                memory: MemoryMib::try_from(1024)?,
+                ports: &ports.collect(),
+                password: Some(&Secret::new("isolation-test".to_owned())),
+                agreement_accepted: true,
+            })
+            .map_err(text)?;
+        let program = match plan.program {
+            Program::File(path) => path.as_str().into(),
+            // The caller knows the location of Java.
+            Program::Java => PathBuf::new(),
+        };
+        let launch = Launch {
+            name,
+            directory,
+            virtual_drive: false,
+            program,
+            arguments: plan.args,
+            readable: Vec::new(),
+            port,
+            outgoing: plan.outgoing,
+            // Java needs more memory than its heap.
+            memory: MemoryMib::try_from(2048)?,
+            console_encoding: plan.console_encoding,
+            stop: Stop {
+                command: definition.stop.console.clone(),
+                time_limit: definition.stop.timeout,
+            },
+        };
+        Ok(Self {
+            definition,
+            launch,
+            files: plan.files,
+            greeting: b"",
+            answer: "",
+            world: "",
+            last_command: None,
+        })
+    }
+
     async fn test(&self, computer: &Computer, results: &mut Results) {
-        Results::title(&format!("The {} server in the isolation", self.name));
+        let name = &self.definition.name;
+        Results::title(&format!("The {name} server in the isolation"));
+        let result = self.play(computer).await;
+        let operates = result.is_ok();
         results.add(
-            &format!(
-                "{} starts, accepts a player, saves the world, and stops",
-                self.name
-            ),
-            self.play(computer).await,
+            &format!("{name} starts, accepts a player, saves the world, and stops"),
+            result,
         );
+        if operates {
+            results.add(
+                &format!("{name} operates with the world of a backup"),
+                self.play_backup(computer).await,
+            );
+        }
+    }
+
+    /// Makes a backup, loses the world, restores it, and starts the server again.
+    async fn play_backup(&self, computer: &Computer) -> Result<(), String> {
+        let directory = ServerDirectory::open(&self.launch.directory).map_err(text)?;
+        let world = self.launch.directory.join(self.world);
+        let before = fs::read(&world).map_err(text)?;
+        let backups = Backups::new(computer.software.private_directory.join("backups"));
+        let version = "1.0".parse().map_err(text)?;
+        let backup = backups
+            .create(&directory, &self.definition, &version, &mut |_| ())
+            .map_err(text)?
+            .ok_or("the software did not find the world")?;
+        for path in &self.definition.backup {
+            directory.remove(Path::new(path.as_str())).map_err(text)?;
+        }
+        backups
+            .restore(&backup, &directory, &self.definition, &version, &mut |_| ())
+            .map_err(text)?;
+        expect(
+            fs::read(world).map_err(text)? == before,
+            "the restored world is different",
+        )?;
+        self.play(computer).await
     }
 
     async fn play(&self, computer: &Computer) -> Result<(), String> {
+        let directory = ServerDirectory::open(&self.launch.directory).map_err(text)?;
+        for (path, contents) in &self.files {
+            directory
+                .write(Path::new(path.as_str()), contents.expose().as_bytes())
+                .map_err(text)?;
+        }
+        drop(directory);
         let mut server = start(computer, &self.launch).await?;
         // Read all output. If not, the pipe becomes full and the server stops.
         let mut output = server.output;
@@ -278,7 +358,10 @@ impl Game {
             String::from_utf8_lossy(&log).into_owned()
         });
         let result = async {
-            let answer = self.greet(server.relay.clone()).await?;
+            let answer = tokio::select! {
+                answer = self.greet(server.relay.clone()) => answer?,
+                _ = server.process.wait() => return Err("the server stopped".to_owned()),
+            };
             // Terraria sends the name of the computer to each person who connects.
             let name = computer_name().map_err(text)?.to_lowercase();
             expect(
@@ -286,13 +369,15 @@ impl Game {
                 "the players can see the name of this computer",
             )?;
             let time = std::time::SystemTime::now();
-            let command = format!("{}\n", self.launch.stop.command.as_str());
+            let stop = self.launch.stop.command.as_str();
+            let commands: Vec<_> = self.last_command.into_iter().chain([stop, ""]).collect();
+            let command = commands.join("\n");
             server.console.write_all(command.as_bytes()).map_err(text)?;
-            let code = timeout(STOP_LIMIT, server.process.wait())
+            let code = timeout(self.launch.stop.time_limit, server.process.wait())
                 .await
                 .map_err(|_| "the server does not obey the stop command")?;
             expect(code.map_err(text)? == 0, "the exit code is not 0")?;
-            let saved = fs::metadata(self.launch.directory.join(&self.world))
+            let saved = fs::metadata(self.launch.directory.join(self.world))
                 .and_then(|file| file.modified())
                 .map_err(text)?;
             expect(saved >= time, "the server did not save the world")
@@ -302,6 +387,10 @@ impl Game {
             let _ = server.process.stop_by_force();
         }
         let log = log.await.map_err(text)?;
+        let result = result.and(expect(
+            !shows_lookup(&log),
+            "the log library has the defect Log4Shell",
+        ));
         let lines: Vec<_> = log.lines().collect();
         if result.is_err() {
             println!("The last lines of the server:");
@@ -333,7 +422,7 @@ impl Game {
                 sleep(Duration::from_secs(1)).await;
             }
         };
-        let answer = timeout(START_LIMIT, exchange).await;
+        let answer = timeout(self.definition.ready.timeout, exchange).await;
         serve.abort();
         answer.map_err(|_| "the server does not answer the player".to_owned())
     }
@@ -347,16 +436,15 @@ impl Game {
     }
 }
 
+/// Copies a file, or a directory with its contents.
 fn copy(from: &Path, to: &Path) -> io::Result<()> {
+    if !from.is_dir() {
+        return fs::copy(from, to).map(|_| ());
+    }
     fs::create_dir_all(to)?;
     for entry in fs::read_dir(from)? {
         let entry = entry?;
-        let target = to.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
-            copy(&entry.path(), &target)?;
-        } else {
-            fs::copy(entry.path(), target)?;
-        }
+        copy(&entry.path(), &to.join(entry.file_name()))?;
     }
     Ok(())
 }

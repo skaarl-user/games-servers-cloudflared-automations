@@ -3,7 +3,7 @@
 A game definition is one TOML file that describes one game as data. The reasons are in [ADR 0006](../adr/0006-game-servers-as-data.md).
 The type is `gsm_core::game::GameDefinition`. The software rejects an unknown key and an incorrect value.
 
-Two examples are in [`crates/gsm-core/tests/games/`](../../crates/gsm-core/tests/games/). Session 5 moves them into `gsm-games`.
+The definitions are in [`crates/gsm-games/games/`](../../crates/gsm-games/games). They are a part of the program.
 
 ## Keys
 
@@ -23,8 +23,9 @@ Two examples are in [`crates/gsm-core/tests/games/`](../../crates/gsm-core/tests
 | `agreement` | Optional: the `name` and the `url` of an agreement that the user must accept |
 | `ports` | A list of ports with an `id`, a `protocol` (`tcp`, `udp`, or `http`), and a `default` number |
 | `files` | Optional: the files that the software writes before each start |
+| `versions` | Optional: the differences of some versions. See [Version rules](#version-rules). |
 
-Only `outgoing`, `agreement`, and `files` can be absent.
+Only `outgoing`, `agreement`, `files`, and `versions` can be absent.
 
 ## Start
 
@@ -45,11 +46,14 @@ Only `outgoing`, `agreement`, and `files` can be absent.
 
 ## Files
 
-Each file has a `format` and a table `values`. The only format is `properties`: one line `name=value` for each value.
+| `format` | Other key | Contents of the file |
+|---|---|---|
+| `properties` | `values`: a table | One line `name=value` for each value |
+| `text` | `text` | The same text for each server. The software does not replace placeholders in it. |
 
 - The software replaces the full file before each start. A hacked game server thus cannot change these values permanently.
 - For all other values, the game uses its own default.
-- A value can contain letters, digits, spaces, and symbols of the English keyboard, but not `\`. If not, the start stops with an error.
+- A value of `properties` can contain letters, digits, spaces, and symbols of the English keyboard, but not `\`. If not, the start stops with an error.
 - Reason: Java and Terraria do not read other characters in the same way, and a line end could add a value.
 - The files can contain the password of the server. The daemon must not write them into a log.
 
@@ -65,6 +69,33 @@ Each file has a `format` and a table `values`. The only format is `properties`: 
 - `{password}` is not permitted in `args`, because other programs can see the arguments.
 - If `access` is `password`, a file must contain `{password}`. If not, the server would accept each player.
 
+## Version rules
+
+Some versions of a game need a different start, for example to correct a security defect. The list `versions` contains these differences.
+The software uses each rule that contains the installed version. The user cannot turn it off.
+
+| Key | Contents |
+|---|---|
+| `from`, `to` | The first and the last version |
+| `access` | Optional: `unchecked-allowlist`. The server has the allowlist, but it cannot examine the accounts of the players. |
+| `outgoing` | Optional: a different value for `outgoing` |
+| `args` | Optional: more arguments. They are before the arguments of the start. |
+| `files` | Optional: more files, or different values for a `properties` file of the definition |
+
+- A rule cannot replace a value with a placeholder. Thus, it cannot remove the port or the password.
+- A version is a list of numbers with dots. The comparison uses the numbers, so `1.21.9` is older than `1.21.11`.
+
+> [!IMPORTANT]
+> With `unchecked-allowlist`, a person can use the name of a different player.
+> Each client must show a clear warning before the installation of such a version. `GameDefinition::access_of` gives this value.
+
+Minecraft has two rules:
+
+| Versions | Difference | Reason |
+|---|---|---|
+| 1.2.5 to 1.6.4 | No examination of the accounts, and no outgoing connections | The old service of Mojang does not operate ([ADR 0006](../adr/0006-game-servers-as-data.md#old-versions-of-minecraft)) |
+| 1.7.2 to 1.18.1 | A log configuration and an argument for Java | The security defect Log4Shell in the log library |
+
 ## Agreement
 
 If the definition has an `agreement`, the core makes no start plan before the user accepts it.
@@ -74,8 +105,12 @@ Thus, a definition can contain the value that tells the game about the approval,
 
 | `kind` | Other keys | Origin |
 |---|---|---|
-| `mojang` | None | The version list of Mojang |
-| `steam-library` | `app`: the number of the game in Steam | The Steam library of the user |
+| `mojang` | `oldest_version`: the software does not offer an older version | The version list of Mojang |
+| `steam-library` | `app`: the number of the game in Steam. `exclude`: the files and directories that the server does not need. `version_file`: a Windows program that contains the version of the game. | The Steam library of the user |
+
+- The software installs the file of Mojang with the name `server.jar`.
+- From Steam, the software copies all files other than `exclude`. The list of the necessary files changes between versions, so the definition does not contain it.
+- Steam knows only the number of a build. Thus, the software reads the version from `version_file`.
 
 ADR 0006 also lists the source `archive`. It is not in the format, because no game uses it.
 The owner decided on 2026-12-28 that Terraria uses the server of the Steam installation. Add `archive` when a game needs it.

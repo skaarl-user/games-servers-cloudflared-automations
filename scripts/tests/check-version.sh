@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests of scripts/check-version.sh. Small programs replace `cargo` and `gh`.
+# Tests of scripts/check-version.sh. Small programs replace `cargo`, `git`, and `gh`.
 set -euo pipefail
 script="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/check-version.sh"
 stubs=$(mktemp -d)
@@ -11,9 +11,19 @@ cat >"$stubs/cargo" <<'STUB'
 [[ $VERSIONS != fail ]] || exit 1
 jq -n --arg versions "$VERSIONS" '{packages: [$versions | split(" ")[] | {version: .}]}'
 STUB
+cat >"$stubs/git" <<'STUB'
+#!/usr/bin/env bash
+[[ $* == "rev-parse HEAD:.github/workflows" ]] || exit 90
+echo same
+STUB
 # It answers with the JSON format of GitHub, so that the test also examines the `--jq` filters.
 cat >"$stubs/gh" <<'STUB'
 #!/usr/bin/env bash
+if [[ $1 == api && $2 == "repos/owner/name/contents/.github?ref=main" && $3 == --jq ]]; then
+  [[ $WORKFLOWS != fail ]] || { echo "HTTP 500" >&2; exit 1; }
+  jq -n --arg sha "$WORKFLOWS" '[{name: "CODEOWNERS", sha: "file"}, {name: "workflows", sha: $sha}]' | jq -r "$4"
+  exit
+fi
 [[ $1 == api && $2 == --paginate && $4 == --jq ]] || exit 90
 case $3 in
   "repos/owner/name/tags?per_page=100") names=$TAGS filter='[.[] | {name: .}]' ;;
@@ -23,16 +33,17 @@ esac
 [[ $names != fail ]] || { echo "HTTP 500" >&2; exit 1; }
 jq -n --arg names "$names" '$names | split(" ") | map(select(. != ""))' | jq "$filter" | jq -r "$5"
 STUB
-chmod +x "$stubs/cargo" "$stubs/gh"
+chmod +x "$stubs/cargo" "$stubs/git" "$stubs/gh"
 
 tests=0
 failures=0
 
-# Usage: run BRANCH VERSIONS TAGS RELEASES. It sets `status`, `output`, and `message`.
+# Usage: run BRANCH VERSIONS TAGS RELEASES [WORKFLOWS]. It sets `status`, `output`, and `message`.
+# WORKFLOWS identifies the workflow files on `main`. The files of the build have the identity `same`.
 run() {
   status=0
-  output=$(VERSIONS=$2 TAGS=$3 RELEASES=$4 GITHUB_REPOSITORY=owner/name PATH="$stubs:$PATH" \
-    "$script" "$1" 2>"$stubs/message") || status=$?
+  output=$(VERSIONS=$2 TAGS=$3 RELEASES=$4 WORKFLOWS=${5-same} GITHUB_REPOSITORY=owner/name \
+    PATH="$stubs:$PATH" "$script" "$1" 2>"$stubs/message") || status=$?
   message=$(<"$stubs/message")
   tests=$((tests + 1))
 }
@@ -91,9 +102,14 @@ refuses "too large for Windows Installer" develop 0.256.0-rc "" ""
 refuses "too large for Windows Installer" develop 0.0.65536-rc "" ""
 refuses "different versions" develop "0.4.1-rc 0.4.2-rc" "" ""
 
+# GitHub refuses a draft release if the workflow files are not the same as on `main`.
+refuses "not the same as on main" develop 0.4.1-rc "" "" different
+refuses "not the same as on main" develop 0.4.1-rc "" "" ""
+
 # A failed request must stop the check. If not, a published version could stay hidden.
 refuses "HTTP 500" develop 0.4.1-rc fail ""
 refuses "HTTP 500" develop 0.4.1-rc "" fail
+refuses "HTTP 500" develop 0.4.1-rc "" "" fail
 refuses "" develop fail "" ""
 
 printf '%s of %s tests of the version check passed.\n' "$((tests - failures))" "$tests"

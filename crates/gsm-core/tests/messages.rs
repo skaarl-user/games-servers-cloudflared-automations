@@ -101,7 +101,7 @@ fn requests() -> Vec<Request> {
 
 fn daemon_messages() -> Vec<DaemonMessage> {
     let definition: GameDefinition =
-        toml::from_str(include_str!("games/minecraft-java.toml")).unwrap();
+        toml::from_str(include_str!("../../gsm-games/games/minecraft-java.toml")).unwrap();
     let summary = |status| ServerSummary {
         server: server(),
         game: game(),

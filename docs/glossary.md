@@ -10,6 +10,7 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Allowlist | The list of the players that a game server accepts. |
 | Attestation (GitHub) | A signed statement from GitHub about the source code and the workflow of a file. |
 | Authenticode signature | A signature that tells Windows the publisher of a program. |
+| Backup | A `.zip` file with a copy of the world of one game server. |
 | Checksum | The hash that a publisher supplies for a file. The software compares it with the hash of the download. |
 | Core | The Rust library that manages game servers. It does not depend on the GUI. |
 | Daemon | The program `gsmd`. It operates in the background and owns the game servers. |
@@ -26,6 +27,9 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Headless use | Operation through the command-line interface, without the GUI. |
 | Helper | The program `gsm-helper`. It does one task with administrator rights on Windows. |
 | Immutable release | A published GitHub release whose files and tag cannot change. |
+| Installation method | One procedure that installs a dependency, for example `winget`. The user selects it. |
+| Installation test | A test that installs the real dependencies on a computer for tests. |
+| Installer | A file of a publisher that installs a program, for example an `.msi` file. |
 | Isolation | The limits that stop a game server from reaching the files, the programs, and the network of the user. |
 | Isolation test | A test that does the actions of an attacker in the isolation. Each action must fail. |
 | Last good version | The last installed version that passed all checks. |
@@ -65,6 +69,8 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Update channel | A sequence of releases that the updater follows: `stable` or `rc`. |
 | UPnP | A protocol that lets software add port forwarding rules to a router. |
 | User | A person who installs and operates the software. |
+| Version rule | A part of a game definition that changes the start of some versions of the game. |
 | Virtual drive | A drive letter that shows a directory as the root of a drive. The command `subst` also makes it. |
+| World | The files of a game server that contain the progress of the players. |
 | Window station | A Windows object that contains desktops and one clipboard. The user sees only the station `WinSta0`. |
 | Windows Sandbox | A temporary, isolated Windows on the same computer. It deletes everything when it closes. |

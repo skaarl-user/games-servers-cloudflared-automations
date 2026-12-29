@@ -1,6 +1,7 @@
 id = "terraria"
 name = "Terraria"
-source = { kind = "steam-library", app = 105600 }
+# `Content` has the pictures and the sounds of the game. The server does not use them.
+source = { kind = "steam-library", app = 105600, exclude = ["Content"], version_file = "TerrariaServer.exe" }
 stop = { console = "exit", timeout_seconds = 120 }
 ready = { port = "game", timeout_seconds = 600 }
 backup = ["worlds"]

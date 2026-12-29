@@ -5,7 +5,7 @@ use std::{
 
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::{Placeholder, RelativePath, Template, properties::PropertyName};
+use super::{Placeholder, RelativePath, Template, Version, properties::PropertyName};
 use crate::{addon::Protocol, config::GameId, text::ConsoleLine};
 
 /// The description of one game (ADR 0006).
@@ -30,7 +30,7 @@ pub struct GameDefinition {
     pub ready: Ready,
     /// The files and directories of the world.
     pub backup: Vec<RelativePath>,
-    /// The method that keeps strangers out of the server.
+    /// The method that keeps strangers out of the server. [`GameDefinition::access_of`] also uses the version rules.
     pub access: AccessControl,
     /// The outgoing connections that the isolation permits.
     pub outgoing: Outgoing,
@@ -40,19 +40,27 @@ pub struct GameDefinition {
     pub ports: Vec<Port>,
     /// The files that the software writes before each start.
     pub files: BTreeMap<RelativePath, ServerFile>,
+    /// The differences of some versions. If two rules have the same value, the last one wins.
+    pub versions: Vec<VersionRule>,
 }
 
 /// The origin of the server files.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Source {
-    /// The version list of Mojang.
-    // The braces are necessary. Without them, `serde` ignores an unknown key.
-    Mojang {},
-    /// A game in the Steam library of the user.
+    /// The version list of Mojang. The server file gets the name `server.jar`.
+    Mojang {
+        /// The software does not offer an older version, for example because of a known defect.
+        oldest_version: Version,
+    },
+    /// A game in the Steam library of the user. The software copies the files of the game into the server directory.
     SteamLibrary {
         /// The number of the game in Steam.
         app: u32,
+        /// The files and directories of the game that the server does not need.
+        exclude: Vec<RelativePath>,
+        /// The Windows program that contains the version of the game. Steam does not supply this version.
+        version_file: RelativePath,
     },
 }
 
@@ -157,6 +165,10 @@ pub struct Ready {
 pub enum AccessControl {
     /// The server accepts only the players in its list.
     Allowlist,
+    /// The server accepts only the names in its list, but it cannot examine the accounts of the players.
+    ///
+    /// A person who knows a name can use it. The software must warn the user before the installation.
+    UncheckedAllowlist,
     /// The server accepts only the players who know its password.
     Password,
 }
@@ -194,6 +206,28 @@ pub struct Port {
     pub default: u16,
 }
 
+/// The differences of some versions of a game, for example the correction of a security defect.
+///
+/// The user cannot turn off a version rule.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VersionRule {
+    /// The first version.
+    pub from: Version,
+    /// The last version.
+    pub to: Version,
+    /// The method that keeps strangers out, if these versions have a weaker one.
+    pub access: Option<AccessControl>,
+    /// The outgoing connections, if they are different.
+    pub outgoing: Option<Outgoing>,
+    /// More arguments. They are before the arguments of the start.
+    #[serde(default)]
+    pub args: Vec<Template>,
+    /// More files, or different values for the files of the definition.
+    #[serde(default)]
+    pub files: BTreeMap<RelativePath, ServerFile>,
+}
+
 /// A file that the software writes before each start.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(tag = "format", rename_all = "kebab-case", deny_unknown_fields)]
@@ -203,12 +237,21 @@ pub enum ServerFile {
         /// The values. The software replaces the full file, so the server uses its default for each other value.
         values: BTreeMap<PropertyName, Template>,
     },
+    /// A text that is the same for each server.
+    Text {
+        /// The full contents. The software does not replace placeholders in it.
+        text: String,
+    },
 }
 
 impl ServerFile {
     fn templates(&self) -> impl Iterator<Item = &Template> {
-        let Self::Properties { values } = self;
-        values.values()
+        match self {
+            Self::Properties { values } => Some(values.values()),
+            Self::Text { .. } => None,
+        }
+        .into_iter()
+        .flatten()
     }
 }
 
@@ -230,6 +273,8 @@ struct RawDefinition {
     ports: Vec<Port>,
     #[serde(default)]
     files: BTreeMap<RelativePath, ServerFile>,
+    #[serde(default)]
+    versions: Vec<VersionRule>,
 }
 
 impl TryFrom<RawDefinition> for GameDefinition {
@@ -250,7 +295,26 @@ impl TryFrom<RawDefinition> for GameDefinition {
             agreement: raw.agreement,
             ports: raw.ports,
             files: raw.files,
+            versions: raw.versions,
         })
+    }
+}
+
+impl GameDefinition {
+    /// The method that keeps strangers out of a server with this version.
+    #[must_use]
+    pub fn access_of(&self, version: &Version) -> AccessControl {
+        let rules = self.rules(version);
+        rules
+            .filter_map(|rule| rule.access)
+            .last()
+            .unwrap_or(self.access)
+    }
+
+    /// The rules for this version.
+    pub(super) fn rules(&self, version: &Version) -> impl Iterator<Item = &VersionRule> {
+        let is_in = move |rule: &&VersionRule| (&rule.from..=&rule.to).contains(&version);
+        self.versions.iter().filter(is_in)
     }
 }
 
@@ -273,8 +337,50 @@ impl RawDefinition {
                 return Err("use the runtime `java` and the program `{java}` together".to_owned());
             }
         }
+        self.check_versions()?;
         self.check_ports()?;
         self.check_password()
+    }
+
+    fn check_versions(&self) -> Result<(), String> {
+        if self.access == AccessControl::UncheckedAllowlist {
+            return Err("`access` can be `unchecked-allowlist` only for some versions".to_owned());
+        }
+        for rule in &self.versions {
+            let VersionRule { from, to, .. } = rule;
+            if from > to {
+                return Err(format!("the rule from {from} to {to} has no version"));
+            }
+            let weaker = (AccessControl::Allowlist, AccessControl::UncheckedAllowlist);
+            if rule
+                .access
+                .is_some_and(|access| (self.access, access) != weaker)
+            {
+                return Err(format!(
+                    "the rule from {from} to {to} has an `access` that is not correct"
+                ));
+            }
+            for (path, file) in &rule.files {
+                let is_safe = match (self.files.get(path), file) {
+                    (None, _) => true,
+                    // The port and the password must stay.
+                    (
+                        Some(ServerFile::Properties { values: old }),
+                        ServerFile::Properties { values: new },
+                    ) => new
+                        .keys()
+                        .filter_map(|name| old.get(name))
+                        .all(|value| value.placeholders().next().is_none()),
+                    (Some(_), _) => false,
+                };
+                if !is_safe {
+                    return Err(format!(
+                        "the rule from {from} to {to} removes a value of the file `{path}`"
+                    ));
+                }
+            }
+        }
+        Ok(())
     }
 
     fn check_ports(&self) -> Result<(), String> {
@@ -287,7 +393,7 @@ impl RawDefinition {
         }
         let used = self
             .args()
-            .chain(self.files.values().flat_map(ServerFile::templates))
+            .chain(self.file_templates())
             .flat_map(Template::placeholders)
             .filter_map(|placeholder| match placeholder {
                 Placeholder::Port(id) => Some(id),
@@ -314,9 +420,7 @@ impl RawDefinition {
             );
         }
         let in_files = self
-            .files
-            .values()
-            .flat_map(ServerFile::templates)
+            .file_templates()
             .flat_map(Template::placeholders)
             .any(is_password);
         match (self.access, in_files) {
@@ -333,7 +437,17 @@ impl RawDefinition {
     }
 
     fn args(&self) -> impl Iterator<Item = &Template> {
-        self.start.values().flat_map(|start| &start.args)
+        let start = self.start.values().flat_map(|start| &start.args);
+        start.chain(self.versions.iter().flat_map(|rule| &rule.args))
+    }
+
+    fn file_templates(&self) -> impl Iterator<Item = &Template> {
+        let rules = self.versions.iter().map(|rule| &rule.files);
+        [&self.files]
+            .into_iter()
+            .chain(rules)
+            .flat_map(BTreeMap::values)
+            .flat_map(ServerFile::templates)
     }
 }
 

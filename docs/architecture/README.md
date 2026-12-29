@@ -39,7 +39,7 @@ flowchart TD
 | `gsm-os` | Library | Processes, isolation, private files, directories, and the local protocol. The only crate with `unsafe` code. | `interprocess`, `landlock`, `rustix`, `windows-sys` |
 | `gsm-net` | Library | The HTTP client, the Quad9 resolver, and verified downloads | `reqwest`, `hickory-proto` |
 | `gsm-update` | Library | TUF, the selection of an update, and the check of installed files. It has no network code. | `tough` |
-| `gsm-deps` | Library | Finds and starts the installation methods for Java, the XNA Framework, and the add-on programs | None |
+| `gsm-deps` | Library | Finds and starts the installation methods for Java, the XNA Framework, and the add-on programs | `serde_json`, `tokio` |
 | `gsm-games` | Library | The game definitions, the sources of the server files, and the backups | `zip` |
 | `gsm-addons` | Library | The five add-ons | `igd-next` |
 | `gsmd` | Program | Connects the libraries and owns the game servers | `tokio` |
@@ -124,6 +124,11 @@ The daemon answers each request with the number of the request. It also sends ev
 | Game servers and worlds | `%LOCALAPPDATA%\<product>\servers` | `$XDG_DATA_HOME/<product>/servers` |
 | Backups of the worlds | `%LOCALAPPDATA%\<product>\backups` | `$XDG_DATA_HOME/<product>/backups` |
 | Private files, metadata, and logs | `%LOCALAPPDATA%\<product>\state` | `$XDG_STATE_HOME/<product>` |
+
+The [rules for the server files and the backups](../adr/0006-game-servers-as-data.md#sources-of-the-server-files) are in ADR 0006.
+
+- A hacked game server can put links into its directory. Thus, the daemon uses only `gsm_os::ServerDirectory` for the files in it.
+- The list with the hashes of the server files is a private file in `state`. The game server cannot change it.
 
 ## Example: start a server with Cloudflared
 

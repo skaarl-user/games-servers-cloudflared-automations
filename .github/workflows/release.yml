@@ -120,7 +120,7 @@ jobs:
     name: Isolation tests on Windows
     needs: [version, checks]
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
     defaults:
@@ -141,11 +141,40 @@ jobs:
           cargo build --release --locked --package gsm-launcher --features isolation-test
           --target x86_64-pc-windows-msvc
       # The owner accepted the agreement of Minecraft for these tests.
+      # Windows PowerShell does this test, as in the Sandbox. In PowerShell 7, the command `New-LocalUser` can fail:
+      # https://github.com/PowerShell/PowerShell/issues/18624
       - run: packaging/windows/test-isolation.ps1 -Programs target/x86_64-pc-windows-msvc/release -AcceptMinecraftEula
+        shell: powershell
+
+  installation:
+    name: Installation tests on Windows
+    needs: [version, checks]
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The cache contains only downloaded source code, and no compiled files.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      # The test installs the real programs with `winget` and with the installers of the publishers.
+      - run: >-
+          cargo test --locked --package gsm-deps --features installation-test --target x86_64-pc-windows-msvc
+          -- --skip installs_from_files --nocapture --test-threads 1
 
   draft:
     name: Draft release
-    needs: [version, checks, isolation, windows]
+    needs: [version, checks, isolation, installation, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

@@ -1,0 +1,29 @@
+[package]
+name = "gsm-deps"
+description = "The installation methods for Java, the XNA Framework, cloudflared, and Tailscale"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# Tests that install the real programs. They operate only on a computer for tests (docs/setup/installation-tests.md).
+installation-test = []
+
+[dependencies]
+gsm-core.workspace = true
+gsm-net.workspace = true
+gsm-os.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

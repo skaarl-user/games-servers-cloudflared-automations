@@ -45,4 +45,4 @@
 ## Effects
 
 - A reviewer finds all our `unsafe` code in one crate.
-- The isolation needs 40 Windows functions. All our `unsafe` code is for Windows. The Linux code has none.
+- The isolation needs 40 Windows functions. Two more functions read the location of Steam from the registry, and the real path of a file. All our `unsafe` code is for Windows. The Linux code has none.

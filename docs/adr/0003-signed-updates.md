@@ -104,6 +104,7 @@ A signature for a root file needs a different command, so that the owner cannot 
 - The owner trusts the GitHub build. A changed build is a risk that the signature cannot remove. See [the threat model](../security/threat-model.md).
 - `tough` had security defects in 2025 and 2026 [3]. Use version 0.24.1 or later, and monitor it with `cargo-audit`.
 - `tough` uses `aws-lc-rs`, which contains C and assembly code. We use it also for TLS, so there is only one cryptographic library.
+  On Windows, it uses [assembled files of its publisher](../setup/development.md#dependencies).
 - The updater tests in `release.yml` cannot use the real key before the owner signs. They use a test build with a test root.
 - The version check must make sure that the release program does not contain the test root.
 

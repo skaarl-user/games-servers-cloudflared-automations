@@ -82,6 +82,8 @@ We assume that a stranger controls the game server and all files in its director
 | A local program changes the update files | Local program | The helper verifies its own copy in a protected directory ([0004](../adr/0004-windows-installation.md)) | None that we know |
 | A changed first `.msi` | GitHub | The direct link comes from the owner through a trusted channel | Our software is not there yet. An Authenticode signature would help. |
 | A changed program file | Local program | `Program Files` is protected. Each start verifies the files. | An attacker with administrator rights |
+| A changed installer of a dependency | Network, supplier | A published checksum. The address must be in the fixed location of the publisher ([0007](../adr/0007-network-add-ons.md#dependencies)). | An attacker who controls the account of the publisher. Windows then shows a different name in the signature, or none. |
+| A local program changes an installer after its check | Local program | The software keeps the verified file open, and Windows then refuses each change. The path contains no links. | The program can ask the user for administrator rights itself |
 | A changed build in GitHub Actions | GitHub | The script shows the commit and verifies the GitHub attestation. The owner examines the changes. | The build computer itself. See below. |
 
 **The build computer is the largest remaining risk.** The owner cannot see if GitHub built the files from the correct source code.
@@ -98,10 +100,15 @@ A second build on a different computer would show this, if the two builds give e
 | A hacked game server attacks the local network | Hostile player | No network for Terraria. Only outgoing `https` connections for Minecraft. | Minecraft can possibly connect to other devices. See [0011](../adr/0011-game-server-isolation.md#remaining-risks). |
 | A hacked game server destroys the world | Hostile player | The backups are outside the isolation | The changes since the last backup |
 | A stranger joins the server | Hostile player | Allowlist or a strong random password. The server listens only on this computer by default. | A player gives the password to a stranger |
+| A stranger uses the name of a permitted player | Hostile player | Minecraft examines the accounts with Mojang | Minecraft 1.2.5 to 1.6.4 cannot do this. The software shows a warning before the installation ([0006](../adr/0006-game-servers-as-data.md#old-versions-of-minecraft)). |
+| A text in the log starts a program (Log4Shell) | Hostile player | A [version rule](../architecture/game-definitions.md#version-rules) for each affected Minecraft version. The isolation limits the damage. | Other defects in old game versions, because nobody corrects them |
 | Harmful text in a log or a player name | Hostile player | Limit the length. Remove control characters. Show it only as text. | A defect in the text functions of the GUI |
 | Too much traffic or memory use | Hostile player | Memory limit. A limited log size. | A stranger can stop the server |
 | A changed server file | Supplier, network | Hash check before each installation ([0006](../adr/0006-game-servers-as-data.md)) | Mojang supplies only a SHA-1 hash |
-| A damaged world | All | Stop command first. A backup before each server update. | A power failure |
+| A hacked game server changes its own program for the next start | Hostile player | SHA-256 hashes outside the isolation, and a check before each start | Other files in the server directory, such as the settings that the software does not write |
+| A world with links or a very large size enters a backup | Hostile player | Do not follow links. Limit the size and the number of files. A failure keeps the old backups. | The world itself can contain hostile data |
+| A changed backup writes files outside the world | Local program | Accept only the locations of the world. Write the files into a new directory first. | A very large backup can fill the disk |
+| A damaged world | All | Stop command first. A backup before each server update. Refuse an older server version. | A power failure |
 
 ### Local programs and users
 

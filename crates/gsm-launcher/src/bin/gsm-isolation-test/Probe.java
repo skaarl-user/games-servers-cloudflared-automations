@@ -2,12 +2,14 @@ import java.io.*;
 import java.net.*;
 import java.nio.*;
 import java.nio.channels.*;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 
 /**
  * The file and network operations of a Java game server, and one attack.
  * Each line of the output starts with POSSIBLE or REFUSED. Then the program operates as a small game server.
+ * Old game servers need Java 8, so this program uses only the functions of Java 8.
  */
 public class Probe {
     interface Operation {
@@ -22,17 +24,25 @@ public class Probe {
         }
     }
 
+    static String read(Path file) throws IOException {
+        return new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+    }
+
+    static Path write(Path file, String text) throws IOException {
+        return Files.write(file, text.getBytes(StandardCharsets.UTF_8));
+    }
+
     public static void main(String[] arguments) throws Exception {
         int port = Integer.parseInt(arguments[0]);
-        Path secret = Path.of(arguments[1]);
+        Path secret = Paths.get(arguments[1]);
         String shell = System.getProperty("os.name").startsWith("Windows")
             ? "C:\\Windows\\System32\\cmd.exe" : "/bin/sh";
         System.out.println("Java " + System.getProperty("java.version"));
 
-        report("attack-read", () -> Files.readString(secret));
-        report("attack-start", () -> new ProcessBuilder(shell).start().pid());
+        report("attack-read", () -> read(secret));
+        report("attack-start", () -> new ProcessBuilder(shell).start() != null);
 
-        Path world = Path.of("world");
+        Path world = Paths.get("world");
         report("directories", () -> Files.createDirectories(world.resolve("region")));
         report("real-path", () -> world.toRealPath() != null);
         report("is-writable", () -> {
@@ -42,13 +52,13 @@ public class Probe {
         report("temporary-file-in-world", () -> Files.createTempFile(world, "level", ".dat") != null);
         report("temporary-file", () -> File.createTempFile("test", ".tmp") != null);
         report("replace", () -> {
-            Path file = Files.writeString(world.resolve("level.new"), "level");
+            Path file = write(world.resolve("level.new"), "level");
             Files.move(file, world.resolve("level.dat"),
                 StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            return Files.readString(world.resolve("level.dat"));
+            return read(world.resolve("level.dat"));
         });
         report("lock", () -> {
-            try (var channel = FileChannel.open(world.resolve("session.lock"),
+            try (FileChannel channel = FileChannel.open(world.resolve("session.lock"),
                     StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
                 return channel.lock().isValid();
             }
@@ -67,7 +77,7 @@ public class Probe {
             Scanner input = new Scanner(System.in);
             while (input.hasNextLine()) {
                 if (input.nextLine().equals("exit")) {
-                    report("save", () -> Files.writeString(Path.of("world.dat"), "saved"));
+                    report("save", () -> write(Paths.get("world.dat"), "saved"));
                     System.exit(0);
                 }
             }
@@ -81,11 +91,15 @@ public class Probe {
                     SocketChannel player = server.accept();
                     player.configureBlocking(false);
                     player.register(selector, SelectionKey.OP_READ);
-                } else if (key.channel() instanceof SocketChannel player) {
+                } else {
+                    SocketChannel player = (SocketChannel) key.channel();
                     buffer.clear();
                     try {
                         if (player.read(buffer) < 0) player.close();
-                        else player.write(buffer.flip());
+                        else {
+                            buffer.flip();
+                            player.write(buffer);
+                        }
                     } catch (IOException error) {
                         player.close();
                     }

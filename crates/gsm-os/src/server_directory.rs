@@ -5,7 +5,7 @@
 
 use std::{
     fs::File,
-    io::{self, Read, Write},
+    io::{self, Read},
     path::{Component, Path, PathBuf},
 };
 
@@ -32,16 +32,25 @@ impl ServerDirectory {
         })
     }
 
+    /// Opens a file to read it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a part of the path is a link.
+    pub fn open_file(&self, path: &Path) -> io::Result<File> {
+        let (parent, name) = self.parent(path)?;
+        parent.file(name).map_err(|error| in_path(path, &error))
+    }
+
     /// Reads a file with a maximum size.
     ///
     /// # Errors
     ///
     /// Returns an error if a part of the path is a link, or if the file is too large.
     pub fn read(&self, path: &Path, max_bytes: u64) -> io::Result<Vec<u8>> {
-        let (parent, name) = self.parent(path)?;
         let mut contents = Vec::new();
-        let file = parent.file(name).map_err(|error| in_path(path, &error))?;
-        file.take(max_bytes.saturating_add(1))
+        self.open_file(path)?
+            .take(max_bytes.saturating_add(1))
             .read_to_end(&mut contents)?;
         if contents.len() as u64 > max_bytes {
             return Err(refused(path, "the file is too large"));
@@ -54,25 +63,91 @@ impl ServerDirectory {
     /// # Errors
     ///
     /// Returns an error if a directory in the path does not exist or is a link.
-    pub fn write(&self, path: &Path, contents: &[u8]) -> io::Result<()> {
+    pub fn write(&self, path: &Path, mut contents: &[u8]) -> io::Result<()> {
+        self.write_from(path, &mut contents)
+    }
+
+    /// Writes a file with all data of a reader. The rules of [`ServerDirectory::write`] apply.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a directory in the path does not exist or is a link, or the error of the reader.
+    /// The old file then does not change.
+    pub fn write_from(&self, path: &Path, contents: &mut dyn Read) -> io::Result<()> {
         let (parent, name) = self.parent(path)?;
         let temporary = PathBuf::from(format!("{}.tmp", unique::name()));
         let result = parent.new_file(&temporary).and_then(|mut file| {
-            file.write_all(contents)?;
+            io::copy(contents, &mut file)?;
             file.sync_all()?;
             drop(file);
-            parent.rename(&temporary, name)
+            parent.rename(&temporary, &parent, name)
         });
         if result.is_err() {
             // The first error is more important than a temporary file that stays.
-            let _ = parent.remove(&temporary);
+            let _ = parent.remove(&temporary, 1);
         }
         result.map_err(|error| in_path(path, &error))
+    }
+
+    /// Permits the operating system to start a file as a program. Windows needs no permission for this.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a part of the path is a link.
+    pub fn make_program(&self, path: &Path) -> io::Result<()> {
+        platform::make_program(&self.open_file(path)?).map_err(|error| in_path(path, &error))
+    }
+
+    /// Makes a directory, and all missing directories in its path. It can exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a part of the path is a file or a link.
+    pub fn create_directory(&self, path: &Path) -> io::Result<()> {
+        let mut directory = self.root.try_clone()?;
+        for name in names(path) {
+            let name = name?;
+            let next = match directory.directory(name) {
+                Err(error) if error.kind() == io::ErrorKind::NotFound => directory
+                    .new_directory(name)
+                    .and_then(|()| directory.directory(name)),
+                result => result,
+            };
+            directory = next.map_err(|error| in_path(path, &error))?;
+        }
+        Ok(())
+    }
+
+    /// Moves a file or a directory to a different path in this directory.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `from` does not exist, or if a directory in the two paths does not exist or is a link.
+    /// Do not use a path `to` that exists.
+    pub fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        let (from_parent, from_name) = self.parent(from)?;
+        let (to_parent, to_name) = self.parent(to)?;
+        from_parent
+            .rename(from_name, &to_parent, to_name)
+            .map_err(|error| in_path(from, &error))
+    }
+
+    /// Deletes a file, a link, or a directory with all its contents. It does not change the target of a link.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `path` does not exist, or if a directory in the path is a link.
+    pub fn remove(&self, path: &Path) -> io::Result<()> {
+        let (parent, name) = self.parent(path)?;
+        parent
+            .remove(name, MAX_DEPTH)
+            .map_err(|error| in_path(path, &error))
     }
 
     /// Gives each file in `path` and in its subdirectories to `visit`, for example to make a backup.
     ///
     /// The paths are relative to the directory of the game server. An empty `path` is this directory.
+    /// If `path` is a file, `visit` gets only this file.
     ///
     /// # Errors
     ///
@@ -86,19 +161,17 @@ impl ServerDirectory {
             self.root.try_clone()?
         } else {
             let (parent, name) = self.parent(path)?;
-            parent
-                .directory(name)
-                .map_err(|error| in_path(path, &error))?
+            match parent.entry(name).map_err(|error| in_path(path, &error))? {
+                platform::Entry::Directory(directory) => directory,
+                platform::Entry::File(file) => return visit(path, file),
+            }
         };
         visit_directory(&directory, path, MAX_DEPTH, visit)
     }
 
     /// Opens the parent directory of a path. The result also contains the last part of the path.
     fn parent<'a>(&self, path: &'a Path) -> io::Result<(platform::Directory, &'a Path)> {
-        let mut parts = path.components().map(|part| match part {
-            Component::Normal(name) => Ok(Path::new(name)),
-            _ => Err(refused(path, "the path leaves the directory")),
-        });
+        let mut parts = names(path);
         let mut directory = self.root.try_clone()?;
         let mut name = parts
             .next()
@@ -113,6 +186,14 @@ impl ServerDirectory {
     }
 }
 
+/// The parts of a path. A part that can leave the directory is an error.
+fn names(path: &Path) -> impl Iterator<Item = io::Result<&Path>> {
+    path.components().map(move |part| match part {
+        Component::Normal(name) => Ok(Path::new(name)),
+        _ => Err(refused(path, "the path leaves the directory")),
+    })
+}
+
 fn visit_directory(
     directory: &platform::Directory,
     path: &Path,
@@ -120,7 +201,7 @@ fn visit_directory(
     visit: &mut dyn FnMut(&Path, File) -> io::Result<()>,
 ) -> io::Result<()> {
     let Some(depth) = depth.checked_sub(1) else {
-        return Err(refused(path, "there are too many subdirectories"));
+        return Err(refused(path, TOO_DEEP));
     };
     for name in directory.names()? {
         let path = path.join(&name);
@@ -137,6 +218,7 @@ fn visit_directory(
     Ok(())
 }
 
+const TOO_DEEP: &str = "there are too many subdirectories";
 const LINK: &str =
     "it is a link, a device, or a pipe. A hacked game server can make such an object";
 
@@ -162,11 +244,18 @@ mod platform {
     };
 
     use rustix::{
-        fs::{AtFlags, CWD, Dir, FileType, Mode, OFlags, fstat, openat, renameat, unlinkat},
+        fs::{
+            AtFlags, CWD, Dir, FileType, Mode, OFlags, fchmod, fstat, mkdirat, openat, renameat,
+            unlinkat,
+        },
         io::Errno,
     };
 
-    use super::LINK;
+    use super::{LINK, TOO_DEEP};
+
+    pub(super) fn make_program(file: &File) -> io::Result<()> {
+        Ok(fchmod(file, Mode::RWXU)?)
+    }
 
     #[derive(Debug)]
     pub(super) struct Directory(OwnedFd);
@@ -235,12 +324,28 @@ mod platform {
             Ok(openat(&self.0, name, options, mode)?.into())
         }
 
-        pub(super) fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
-            Ok(renameat(&self.0, from, &self.0, to)?)
+        pub(super) fn new_directory(&self, name: &Path) -> io::Result<()> {
+            Ok(mkdirat(&self.0, name, Mode::RWXU)?)
         }
 
-        pub(super) fn remove(&self, name: &Path) -> io::Result<()> {
-            Ok(unlinkat(&self.0, name, AtFlags::empty())?)
+        pub(super) fn rename(&self, from: &Path, target: &Self, to: &Path) -> io::Result<()> {
+            Ok(renameat(&self.0, from, &target.0, to)?)
+        }
+
+        /// `depth` is the maximum number of directories in directories.
+        pub(super) fn remove(&self, name: &Path, depth: usize) -> io::Result<()> {
+            match unlinkat(&self.0, name, AtFlags::empty()) {
+                Err(Errno::ISDIR) => {}
+                result => return Ok(result?),
+            }
+            let depth = depth
+                .checked_sub(1)
+                .ok_or_else(|| io::Error::other(TOO_DEEP))?;
+            let directory = self.directory(name)?;
+            for child in directory.names()? {
+                directory.remove(&child, depth)?;
+            }
+            Ok(unlinkat(&self.0, name, AtFlags::REMOVEDIR)?)
         }
     }
 
@@ -266,7 +371,7 @@ mod platform {
     use std::{
         fs::{self, File},
         io,
-        os::windows::fs::{MetadataExt, OpenOptionsExt},
+        os::windows::fs::{FileTypeExt, MetadataExt, OpenOptionsExt},
         path::{Path, PathBuf},
     };
 
@@ -276,6 +381,14 @@ mod platform {
     };
 
     use super::LINK;
+
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "the function for Linux can give an error"
+    )]
+    pub(super) fn make_program(_: &File) -> io::Result<()> {
+        Ok(())
+    }
 
     /// An open directory. While it is open, no other program can rename or delete it, or its parents.
     /// Thus, a path that starts with this directory cannot change to a link.
@@ -351,12 +464,25 @@ mod platform {
             File::create_new(self.path.join(name))
         }
 
-        pub(super) fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
-            fs::rename(self.path.join(from), self.path.join(to))
+        pub(super) fn new_directory(&self, name: &Path) -> io::Result<()> {
+            fs::create_dir(self.path.join(name))
         }
 
-        pub(super) fn remove(&self, name: &Path) -> io::Result<()> {
-            fs::remove_file(self.path.join(name))
+        pub(super) fn rename(&self, from: &Path, target: &Self, to: &Path) -> io::Result<()> {
+            fs::rename(self.path.join(from), target.path.join(to))
+        }
+
+        /// `remove_dir_all` does not follow links, and Windows limits the length of a path. Thus, the depth is not necessary.
+        pub(super) fn remove(&self, name: &Path, _: usize) -> io::Result<()> {
+            let path = self.path.join(name);
+            let kind = fs::symlink_metadata(&path)?.file_type();
+            if kind.is_dir() {
+                fs::remove_dir_all(path)
+            } else if kind.is_symlink_dir() {
+                fs::remove_dir(path)
+            } else {
+                fs::remove_file(path)
+            }
         }
     }
 
@@ -493,6 +619,105 @@ mod tests {
     }
 
     #[test]
+    fn a_failure_of_the_reader_changes_nothing() {
+        struct Failure;
+        impl Read for Failure {
+            fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+                Err(io::Error::other("x"))
+            }
+        }
+        let test = Test::new();
+        let path = Path::new("world/level.dat");
+        assert!(test.open().write_from(path, &mut Failure).is_err());
+        assert_eq!(test.open().read(path, 5).unwrap(), b"level");
+        assert_eq!(
+            fs::read_dir(test.server().join("world")).unwrap().count(),
+            2
+        );
+    }
+
+    #[test]
+    fn visits_one_file() {
+        let mut found = Vec::new();
+        let mut visit = |path: &Path, _: File| {
+            found.push(path.to_owned());
+            Ok(())
+        };
+        let path = Path::new("world/level.dat");
+        Test::new().open().visit(path, &mut visit).unwrap();
+        assert_eq!(found, [path]);
+    }
+
+    #[test]
+    fn makes_moves_and_deletes_directories() {
+        let test = Test::new();
+        let directory = test.open();
+        for _ in 0..2 {
+            directory
+                .create_directory(Path::new("new/world/a"))
+                .unwrap();
+        }
+        directory.write(Path::new("new/world/a/b"), b"new").unwrap();
+        directory
+            .rename(Path::new("world"), Path::new("old"))
+            .unwrap();
+        directory
+            .rename(Path::new("new/world"), Path::new("world"))
+            .unwrap();
+        assert_eq!(directory.read(Path::new("world/a/b"), 5).unwrap(), b"new");
+        assert!(directory.read(Path::new("old/level.dat"), 5).is_ok());
+
+        directory.remove(Path::new("old")).unwrap();
+        directory.remove(Path::new("new")).unwrap();
+        directory.remove(Path::new("world/a/b")).unwrap();
+        assert_eq!(fs::read_dir(test.server()).unwrap().count(), 1);
+        let error = directory.remove(Path::new("old")).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        // A file is not a directory.
+        directory.write(Path::new("file"), b"").unwrap();
+        assert!(directory.create_directory(Path::new("file/a")).is_err());
+    }
+
+    #[test]
+    fn deletes_a_link_and_not_its_target() {
+        let test = Test::new();
+        let user = test.root.path().join("user");
+        link_directory(&user, &test.server().join("world/link"));
+        link_directory(&user, &test.server().join("link"));
+        let directory = test.open();
+        // Each function refuses the link as a part of the path.
+        for path in ["link/secret.txt", "world/link/new"] {
+            let path = Path::new(path);
+            assert!(directory.remove(path).is_err());
+            assert!(directory.create_directory(path).is_err());
+            assert!(directory.rename(path, Path::new("a")).is_err());
+            assert!(directory.rename(Path::new("world"), path).is_err());
+        }
+        directory.remove(Path::new("link")).unwrap();
+        directory.remove(Path::new("world")).unwrap();
+        assert_eq!(fs::read_dir(test.server()).unwrap().count(), 0);
+        assert_eq!(fs::read_to_string(test.secret()).unwrap(), "private");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn only_a_program_can_start() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let test = Test::new();
+        let directory = test.open();
+        let path = Path::new("server");
+        let mode = || {
+            let file = fs::metadata(test.server().join(path)).unwrap();
+            file.permissions().mode() & 0o777
+        };
+        directory.write(path, b"").unwrap();
+        assert_eq!(mode(), 0o600);
+        directory.make_program(path).unwrap();
+        assert_eq!(mode(), 0o700);
+    }
+
+    #[test]
     fn a_path_cannot_leave_the_directory() {
         let test = Test::new();
         let directory = test.open();
@@ -505,7 +730,12 @@ mod tests {
         ] {
             assert!(directory.read(path, 100).is_err(), "{}", path.display());
             assert!(directory.write(path, b"x").is_err(), "{}", path.display());
+            assert!(directory.remove(path).is_err(), "{}", path.display());
+            assert!(directory.make_program(path).is_err());
+            assert!(directory.rename(path, Path::new("a")).is_err());
+            assert!(directory.rename(Path::new("world"), path).is_err());
         }
+        assert!(directory.create_directory(Path::new("../a")).is_err());
         assert_eq!(fs::read_to_string(secret).unwrap(), "private");
     }
 
@@ -579,5 +809,7 @@ mod tests {
         }
         fs::create_dir_all(path).unwrap();
         assert!(test.visit().is_err());
+        #[cfg(target_os = "linux")]
+        assert!(test.open().remove(Path::new("world")).is_err());
     }
 }
