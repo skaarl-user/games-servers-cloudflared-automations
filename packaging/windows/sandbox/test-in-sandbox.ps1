@@ -26,9 +26,11 @@ $program = "$directory\gsm.exe"
 $shortcut = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\gsm early test.lnk"
 
 # CiTool shows the policy that Windows applies. The registry shows only the policy that somebody requested.
+function Get-PolicyList { '' | CiTool.exe --list-policies -json | Out-String }
+
 function Get-ControlState {
-  $list = '' | CiTool.exe --list-policies -json | Out-String | ConvertFrom-Json
-  $names = @($list.Policies | Where-Object { $_.IsEnforced } | ForEach-Object { $_.FriendlyName })
+  try { $policies = (Get-PolicyList | ConvertFrom-Json).Policies } catch { return 'Not known' }
+  $names = @($policies | Where-Object { $_.IsEnforced } | ForEach-Object { $_.FriendlyName })
   if ($names -contains 'VerifiedAndReputableDesktop') { 'On' }
   elseif ($names -contains 'VerifiedAndReputableDesktopEvaluation') { 'Evaluation' }
   else { 'Off' }
@@ -38,9 +40,6 @@ function Set-ControlState([string] $State) {
   $value = @{ Off = 0; On = 1 }[$State]
   Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' VerifiedAndReputablePolicyState $value -Type DWord
   '' | CiTool.exe --refresh -json | Out-Null
-  $actual = Get-ControlState
-  # Evaluation does not block a program. Thus, it is sufficient for the tests that need the state Off.
-  if ($actual -ne $State -and ($State, $actual) -contains 'On') { throw "the state did not change to $State" }
 }
 
 # Windows Installer gives 1625 when a policy of Windows forbids the installation.
@@ -75,12 +74,18 @@ function Remove-Product {
 }
 
 # A test without a result must not look like a correct test. Each line shows the actual state of Smart App Control.
-function Show-Result([string] $Name, [string] $State, [scriptblock] $Test) {
+function Show-Result([string] $Name, [string] $Requested, [scriptblock] $Test) {
+  $state = 'Not known'
   try {
-    Set-ControlState $State
+    Set-ControlState $Requested
+    $state = Get-ControlState
     $result = & $Test
+    # Without the state On, only a blocked program is a proof.
+    if ($Requested -eq 'On' -and $state -ne 'On' -and $result -notlike 'BLOCKED*') {
+      $result = "NOT KNOWN ($result, but the state is not On)"
+    }
   } catch { $result = "NOT KNOWN ($($_.Exception.Message))" }
-  Write-Output ($format -f $Name, (Get-ControlState), $result)
+  Write-Output ($format -f $Name, $state, $result)
 }
 
 $packages = @(Get-ChildItem C:\kit -Filter *.msi)
@@ -96,13 +101,16 @@ Write-Output "File:     $($packages[0].Name)"
 Write-Output "SHA-256:  $((Get-FileHash -Algorithm SHA256 $msi).Hash)"
 Write-Output "Windows:  $((Get-CimInstance Win32_OperatingSystem).Version)"
 Write-Output "Network:  $network"
-Write-Output "Smart App Control at the start: $(Get-ControlState)", ''
+$start = Get-ControlState
+Write-Output "Smart App Control at the start: $start"
+if ($start -eq 'Not known') { Write-Output 'The answer of CiTool:', (Get-PolicyList) }
+Write-Output ''
 
 $format = '{0,-14} {1,-18} {2}'
 Write-Output ($format -f 'Test', 'Smart App Control', 'Result')
 Show-Result 'Installation' On { Invoke-Installer '/i' }
 # The subsequent tests start without the product.
-if (Test-Path $directory) { Show-Result 'Removal' On { Remove-Product } }
+if (Test-Path $directory) { Show-Result 'Removal' Off { Remove-Product } }
 Show-Result 'Installation' Off { Invoke-Installer '/i' }
 Show-Result 'Start of gsm' Off { Invoke-Program }
 Show-Result 'Start of gsm' On { Invoke-Program }
