@@ -21,11 +21,14 @@ license-exception = "LICENSE-EXCEPTION.md"
 # We examined their licenses and known defects before the first crate used them.
 [workspace.dependencies]
 gsm-core = { path = "crates/gsm-core" }
+gsm-games = { path = "crates/gsm-games" }
 gsm-net = { path = "crates/gsm-net" }
 gsm-os = { path = "crates/gsm-os" }
 
 async-trait = "0.1.95"
-aws-lc-rs = "1.20.0"
+# With the Microsoft compiler, `aws-lc-rs` needs the program NASM or its own prebuilt files. The CI of its publisher
+# verifies that these files agree with the source code. Thus, a build needs no program of one more publisher.
+aws-lc-rs = { version = "1.20.0", features = ["prebuilt-nasm"] }
 bytes = "1.12.2"
 clap = { version = "4.6.10", default-features = false, features = ["derive", "error-context", "help", "std", "usage"] }
 futures = { version = "0.3.34", default-features = false, features = ["std"] }
@@ -49,7 +52,8 @@ toml = "1.2.3"
 tough = { version = "0.24.1", default-features = false }
 url = "2.5.9"
 windows-sys = "0.61.2"
-zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
+# Without `zopfli`: a second, slower method to make a file smaller.
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [workspace.lints.rust]
 missing_debug_implementations = "warn"

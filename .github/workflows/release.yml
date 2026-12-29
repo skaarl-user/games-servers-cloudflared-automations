@@ -120,7 +120,7 @@ jobs:
     name: Isolation tests on Windows
     needs: [version, checks]
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
     defaults:

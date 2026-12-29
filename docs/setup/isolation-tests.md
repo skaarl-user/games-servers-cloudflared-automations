@@ -9,8 +9,13 @@ The program does these tests in this order:
 2. The attacks in the isolation, without and with outgoing connections.
 3. The start and the stop: the stop command, the time limit, a stop by force, the end of the daemon, and the memory limit.
 4. With the option `--java`: a small Java server.
-5. With the options `--java` and `--minecraft`: the real Minecraft server with the status request of a player, a saved world, and a stop.
+5. With the options `--java` and `--minecraft`: the real Minecraft server. The start and the files come from its [definition](../architecture/game-definitions.md).
+   The test asks for the status as a player, and then stops the server. The server must save its world.
+   Then the test makes a backup, deletes the world, and restores it. The server must operate again with this world.
+   The test also writes a text with a lookup into the log. The server must not replace it ([Log4Shell](../adr/0006-game-servers-as-data.md#old-versions-of-minecraft)).
 6. With the option `--terraria`: the real Terraria server with the same steps.
+
+On Windows, a script starts the program two times. The second time, it uses Minecraft 1.16.5 with Java 8, as an example of the old versions.
 
 A release does not contain this program. The Cargo feature `isolation-test` adds it.
 
@@ -37,9 +42,18 @@ Use `--minecraft` only if you accept the [Minecraft EULA](https://aka.ms/Minecra
 
 ```sh
 cargo build --package gsm-launcher --all-features
-target/debug/gsm-isolation-test --java <directory of a Java 25 JDK> --minecraft <directory with server.jar> \
+target/debug/gsm-isolation-test --java <directory of a JDK> --minecraft <directory with server.jar> \
   --terraria <directory with TerrariaServer.bin.x86_64>
 ```
+
+The normal version of Minecraft is 26.4.1, with Java 25. To test a different version, add `--minecraft-version`, and use the correct Java version:
+
+| Minecraft | Java |
+|---|---|
+| 26.x | 25 |
+| 1.20.5 to 1.21.11 | 21 |
+| 1.17 to 1.20.4 | 17 |
+| 1.2.5 to 1.16.5 | 8 |
 
 The Linux kernel must be version 6.12 or later. In the development container, use the options from [its page](development.md#use-the-container).
 
@@ -66,7 +80,7 @@ Thus, the script does all tests two times: with administrator rights, and as a n
 1. Turn on Windows Sandbox. This is [step 1](sandbox-test.md#step-1-turn-on-windows-sandbox) of the `.msi` test. Do it one time only.
 2. Get the kit from Claude. It is one `.zip` file with a block of PowerShell commands.
 3. Paste the block into a usual PowerShell window. It verifies the kit, and extracts it to `C:\gsm-isolation`.
-   Then it downloads the four files into the same directory.
+   Then it downloads the six files into the same directory.
 4. The block opens `gsm-isolation.wsb`. The Sandbox starts, and the test starts automatically.
 5. If Windows asks for approval in the Sandbox, select **Yes**. If it asks about the firewall, select **Cancel**.
 6. Wait for the line `END OF THE TEST`. A second window opens for the tests of the new user. It stays empty, and it closes at the end.
@@ -80,17 +94,17 @@ The Sandbox can read `C:\gsm-isolation`, and it can write only into its director
 | File | Source |
 |---|---|
 | `gsm-launcher.exe`, `gsm-isolation-test.exe` | The first command below |
-| `gsm-os-tests.exe` | The unit tests of `gsm-os`. The second command below makes them with a different name. |
+| `gsm-os-tests.exe`, `gsm-games-tests.exe` | The unit tests of `gsm-os` and `gsm-games`. The second command below makes them with different names. |
 | `test-isolation.ps1` | [`packaging/windows/`](../../packaging/windows/test-isolation.ps1) |
 | `gsm-isolation.wsb`, `isolation-in-sandbox.ps1` | [`packaging/windows/sandbox/`](../../packaging/windows/sandbox) |
 | `results` | An empty directory |
 
 ```sh
 cargo build --release --locked --package gsm-launcher --features isolation-test --target x86_64-pc-windows-gnu
-cargo test --release --locked --no-run --package gsm-os --all-features --target x86_64-pc-windows-gnu
+cargo test --release --locked --no-run --package gsm-os --package gsm-games --all-features --target x86_64-pc-windows-gnu
 ```
 
-The addresses and the hashes of the four downloads are in `test-isolation.ps1`. A file in the kit directory must keep its original name.
+The addresses, names, and hashes of the six downloads are in `test-isolation.ps1`. A file in the kit directory must have the name from the script.
 
 ## GitHub
 

@@ -10,6 +10,7 @@ mod final_path;
 mod identity;
 mod job;
 mod program;
+mod registry;
 pub(crate) mod rights;
 
 use std::{
@@ -31,6 +32,7 @@ pub use final_path::final_path;
 pub(crate) use identity::{Sid, remove_container};
 pub(crate) use job::Job;
 pub(crate) use program::{Isolated, Process, Program};
+pub use registry::registry_text_of_user;
 
 /// The number of names (hard links) of a file.
 pub(crate) fn number_of_names(file: &File) -> io::Result<u32> {

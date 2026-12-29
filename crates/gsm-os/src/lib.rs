@@ -7,6 +7,7 @@
 //! - [`private`] keeps files that only the user can read.
 //! - [`server_directory`] handles the files of a game server as hostile data.
 //! - `final_path` gives the path of an open file without links. Only Windows has it.
+//! - `registry_text_of_user` reads a text from the Windows registry.
 //!
 //! This is the only crate that can contain `unsafe` code (ADR 0010). Only the Windows functions need it.
 #![cfg_attr(not(windows), forbid(unsafe_code))]
@@ -36,4 +37,4 @@ mod system;
 mod unique;
 
 #[cfg(windows)]
-pub use system::final_path;
+pub use system::{final_path, registry_text_of_user};

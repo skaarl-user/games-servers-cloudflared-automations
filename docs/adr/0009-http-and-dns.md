@@ -57,8 +57,8 @@ The thread that built `gsm-net` added these rules:
 |---|---|
 | `raw.githubusercontent.com` | Signed metadata |
 | `github.com` and its download hosts | Release files, and `cloudflared` |
-| Hosts of Mojang | Minecraft server |
-| `terraria.org` | Terraria server |
+| `piston-meta.mojang.com` | The version list of Minecraft |
+| `piston-data.mojang.com`, and `launcher.mojang.com` for old versions | Minecraft server |
 | `api.adoptium.net` and its download hosts | Java |
 | `api.github.com` | The version and the checksum of `cloudflared` |
 | `pkgs.tailscale.com` | Tailscale, only if the user selected this add-on |

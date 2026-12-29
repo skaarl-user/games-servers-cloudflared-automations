@@ -73,6 +73,18 @@ Session 3 makes `crates/gsm-core/src/lib.rs` with one line for each planned modu
 
 One thread: `crates/gsmd/` and `crates/gsm-cli/`.
 
+The crate `gsm-games` needs this work from the daemon:
+
+- Save the list of the installed files after each installation, and verify the files before each start.
+- Make a backup before each update. If the backup fails, stop the update.
+- Show a clear warning before the installation of a version with `unchecked-allowlist`. The list of the versions must contain the access method.
+- Show the Minecraft agreement, and write the approval only after the user gives it.
+- Add the messages for the backups to the local protocol.
+- Add the game settings, such as the number of players and the difficulty. The software replaces `server.properties` before each start.
+- Set the memory limit of the isolation higher than the `-Xmx` value of Java.
+- Delete the leftover downloads at the start of the daemon.
+- Find the character encoding of the console output of Java on Windows.
+
 The session is complete when a person can install, start, use, stop, and update the two servers from the command line.
 Test this in the container. The owner tests it on Windows with a build from `rc.yml`.
 

@@ -77,4 +77,7 @@ On 2026-12-28, we examined all the planned dependencies together, before a crate
 - `cargo-deny` accepted all licenses, sources, and versions.
 - `cargo-audit` found no known vulnerability. It gave one warning: nobody maintains `ttf-parser`, which `iced` uses.
 
+`aws-lc-rs` has the feature `prebuilt-nasm`. Its assembly code for Windows needs the program NASM, or files that its publisher already assembled.
+The Windows computers of GitHub do not list NASM. Thus, the build uses these files. The publisher verifies in its own tests that they agree with the source.
+
 `igd-next` is without its default features. They add a second HTTP client, and [ADR 0009](../adr/0009-http-and-dns.md) permits only one.

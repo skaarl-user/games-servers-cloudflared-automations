@@ -1,0 +1,100 @@
+id = "minecraft-java"
+name = "Minecraft Java Edition"
+# Version 1.2.5 is the first one with a server file in the list of Mojang.
+source = { kind = "mojang", oldest_version = "1.2.5" }
+stop = { console = "stop", timeout_seconds = 120 }
+ready = { port = "game", timeout_seconds = 600 }
+backup = ["world"]
+access = "allowlist"
+outgoing = "https"
+agreement = { name = "Minecraft End User License Agreement", url = "https://aka.ms/MinecraftEULA" }
+
+# All versions accept `nogui`, but old versions do not know `--nogui`.
+[start.windows]
+runtime = "java"
+program = "{java}"
+args = ["-Xmx{memory_mib}M", "-jar", "server.jar", "nogui"]
+
+[start.linux]
+runtime = "java"
+program = "{java}"
+args = ["-Xmx{memory_mib}M", "-jar", "server.jar", "nogui"]
+
+[[ports]]
+id = "game"
+protocol = "tcp"
+default = 25565
+
+# The software writes this file only after the user accepted the agreement.
+[files."eula.txt"]
+format = "properties"
+values = { eula = "true" }
+
+[files."server.properties"]
+format = "properties"
+
+[files."server.properties".values]
+enable-query = "false"
+enable-rcon = "false"
+enforce-whitelist = "true"
+level-name = "world"
+management-server-enabled = "false"
+online-mode = "true"
+server-ip = "127.0.0.1"
+server-port = "{ports.game}"
+white-list = "true"
+
+# These versions examine the accounts of the players with an old service of Mojang. This service does not operate now,
+# and the connection to it had no encryption. Thus, no player could join. The owner of this project decided to offer
+# these versions without the examination. The list of players stays, but a person can use the name of a different player.
+[[versions]]
+from = "1.2.5"
+to = "1.6.4"
+access = "unchecked-allowlist"
+outgoing = "none"
+
+[versions.files."server.properties"]
+format = "properties"
+values = { online-mode = "false" }
+
+# Log4Shell (CVE-2021-44228): a text of a player in the log could start a program.
+# Version 1.18.2 is the first one with a corrected Log4j library. The first option is from the instructions of Mojang
+# for the versions 1.7 to 1.16, and the second one is for the versions 1.17 and 1.18:
+# https://www.minecraft.net/en-us/article/important-message--security-vulnerability-java-edition
+[[versions]]
+from = "1.7.2"
+to = "1.18.1"
+args = ["-Dlog4j.configurationFile=manager-log4j2.xml", "-Dlog4j2.formatMsgNoLookups=true"]
+
+# The software replaces the log configuration in `server.jar`. That file has the name `log4j2.xml`.
+# Our file needs a different name: with the same name, Log4j could silently use the file in `server.jar`.
+# The first protection is `nolookups`. Log4j before version 2.7 ignores it. Thus, the filter also removes each line with `${`.
+[versions.files."manager-log4j2.xml"]
+format = "text"
+text = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="WARN">
+  <Appenders>
+    <Console name="Console" target="SYSTEM_OUT">
+      <PatternLayout pattern="[%d{HH:mm:ss}] [%t/%level]: %msg{nolookups}%n"/>
+    </Console>
+    <RollingRandomAccessFile name="File" fileName="logs/latest.log" filePattern="logs/%d{yyyy-MM-dd}-%i.log.gz">
+      <PatternLayout pattern="[%d{HH:mm:ss}] [%t/%level]: %msg{nolookups}%n"/>
+      <Policies>
+        <TimeBasedTriggeringPolicy/>
+        <OnStartupTriggeringPolicy/>
+      </Policies>
+    </RollingRandomAccessFile>
+  </Appenders>
+  <Loggers>
+    <Root level="info">
+      <Filters>
+        <MarkerFilter marker="NETWORK_PACKETS" onMatch="DENY" onMismatch="NEUTRAL"/>
+        <RegexFilter regex="(?s).*\$\{.*" onMatch="DENY" onMismatch="NEUTRAL"/>
+      </Filters>
+      <AppenderRef ref="Console"/>
+      <AppenderRef ref="File"/>
+    </Root>
+  </Loggers>
+</Configuration>
+'''

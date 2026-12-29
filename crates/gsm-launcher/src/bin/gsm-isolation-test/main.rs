@@ -15,15 +15,21 @@ mod server;
 
 use std::{path::PathBuf, process::ExitCode};
 
+use gsm_core::game::Version;
 use results::Results;
 
+/// The version in `packaging/windows/test-isolation.ps1`.
+const DEFAULT_MINECRAFT: &str = "26.4.1";
+
 /// The real programs to test.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 struct Options {
     /// The directory of a Java development kit.
     java: Option<PathBuf>,
     /// The directory of the Minecraft server. This test also needs `java`.
     minecraft: Option<PathBuf>,
+    /// The version of this server, because some versions need a correction.
+    minecraft_version: Version,
     /// The directory of the Terraria server.
     terraria: Option<PathBuf>,
 }
@@ -49,15 +55,21 @@ async fn main() -> ExitCode {
 }
 
 fn read(mut arguments: impl Iterator<Item = String>) -> Result<Options, String> {
-    let mut options = Options::default();
+    let mut options = Options {
+        java: None,
+        minecraft: None,
+        minecraft_version: DEFAULT_MINECRAFT.parse()?,
+        terraria: None,
+    };
     while let Some(argument) = arguments.next() {
-        let option = match argument.as_str() {
-            "--java" => &mut options.java,
-            "--minecraft" => &mut options.minecraft,
-            "--terraria" => &mut options.terraria,
+        let value = arguments.next().ok_or("The last option has no value.")?;
+        match argument.as_str() {
+            "--java" => options.java = Some(value.into()),
+            "--minecraft" => options.minecraft = Some(value.into()),
+            "--minecraft-version" => options.minecraft_version = value.parse()?,
+            "--terraria" => options.terraria = Some(value.into()),
             _ => return Err(format!("There is no option with the name {argument}.")),
-        };
-        *option = Some(arguments.next().ok_or("A directory is missing.")?.into());
+        }
     }
     if options.minecraft.is_some() && options.java.is_none() {
         return Err("The option --minecraft needs the option --java.".to_owned());
@@ -73,7 +85,14 @@ async fn run(options: &Options, results: &mut Results) -> Result<(), String> {
             results.add("the test of Java operates", Err(error));
         }
         if let Some(minecraft) = &options.minecraft
-            && let Err(error) = games::minecraft(&computer, java, minecraft, results).await
+            && let Err(error) = games::minecraft(
+                &computer,
+                java,
+                minecraft,
+                &options.minecraft_version,
+                results,
+            )
+            .await
         {
             results.add("the test of Minecraft operates", Err(error));
         }
