@@ -64,10 +64,11 @@ In this condition, only the result `BLOCKED` proves that Smart App Control was o
 | `OK` | The function operates |
 | `BLOCKED` | A Windows policy refused the `.msi` or the program |
 | `FAILED` | A different defect. The code or the message shows the cause. |
-| `NOT KNOWN` | The test did not run. This is not a correct result. |
+| `NOT KNOWN` | The test did not run, or it proves nothing. This is not a correct result. |
 
 Smart App Control asks a Microsoft cloud service about each program. Without a network, it cannot ask.
 If a result is `BLOCKED`, do step 3 again with `gsm-test-network.wsb`. Only this result applies to a usual computer.
+The window must then show `Internet: Yes`. If it shows `No`, the Sandbox did not find the internet, and the result does not count.
 
 ## Limits
 

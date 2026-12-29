@@ -102,12 +102,10 @@ Copy-Item $packages[0].FullName $msi
 # A browser adds this mark to a downloaded file. Thus, the test is the same as for the user.
 Set-Content $msi -Stream Zone.Identifier -Value '[ZoneTransfer]', 'ZoneId=3'
 
-$network = if (@(Get-NetAdapter | Where-Object { $_.Status -eq 'Up' }).Count -gt 0) { 'On' } else { 'Off' }
 Write-Output 'The test can continue for some minutes. Wait for the line "END OF THE TEST".', ''
 Write-Output "File:     $($packages[0].Name)"
 Write-Output "SHA-256:  $((Get-FileHash -Algorithm SHA256 $msi).Hash)"
 Write-Output "Windows:  $((Get-CimInstance Win32_OperatingSystem).Version)"
-Write-Output "Network:  $network"
 $requested = (Get-ItemProperty $policyKey).$policyValue
 Write-Output "Smart App Control at the start: $(Get-ControlState) (value in the registry: $requested)", ''
 
@@ -120,4 +118,11 @@ Show-Result 'Installation' Off { Invoke-Installer '/i' }
 Show-Result 'Start of gsm' Off { Invoke-Program }
 Show-Result 'Start of gsm' On { Invoke-Program }
 Show-Result 'Removal' Off { Remove-Product }
-Write-Output '', 'END OF THE TEST'
+
+# Smart App Control needs the internet to ask its cloud service. Windows needs some time to find the internet.
+# Thus, the script shows this state at the end.
+$internet = try {
+  $connections = @(Get-NetConnectionProfile | ForEach-Object { $_.IPv4Connectivity; $_.IPv6Connectivity })
+  if ($connections -contains 'Internet') { 'Yes' } else { 'No' }
+} catch { "Not known ($($_.Exception.Message))" }
+Write-Output '', "Internet: $internet", '', 'END OF THE TEST'
