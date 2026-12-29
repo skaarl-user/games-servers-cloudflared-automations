@@ -24,16 +24,57 @@ id = "game"
 protocol = "tcp"
 default = 7777
 
-# The size of a new world is 1 (small), 2 (medium), or 3 (large).
+[[settings]]
+id = "max_players"
+name = "Maximum number of players"
+value = { kind = "number", min = 1, max = 255, default = 8 }
+
+[[settings]]
+id = "world_size"
+name = "Size of the world"
+new_world_only = true
+
+[settings.value]
+kind = "choice"
+default = "medium"
+choices = [
+    { id = "small", value = "1" },
+    { id = "medium", value = "2" },
+    { id = "large", value = "3" },
+]
+
+[[settings]]
+id = "difficulty"
+name = "Difficulty of the world"
+new_world_only = true
+
+[settings.value]
+kind = "choice"
+default = "classic"
+choices = [
+    { id = "classic", value = "0" },
+    { id = "expert", value = "1" },
+    { id = "master", value = "2" },
+    { id = "journey", value = "3" },
+]
+
+[[settings]]
+id = "seed"
+name = "Seed of the world"
+new_world_only = true
+value = { kind = "text", max_characters = 64, default = "" }
+
 [files."manager-config.txt"]
 format = "properties"
 
 [files."manager-config.txt".values]
-autocreate = "2"
-maxplayers = "8"
+autocreate = "{settings.world_size}"
+difficulty = "{settings.difficulty}"
+maxplayers = "{settings.max_players}"
 password = "{password}"
 port = "{ports.game}"
 secure = "1"
+seed = "{settings.seed}"
 upnp = "0"
 world = "worlds/world.wld"
 worldname = "world"

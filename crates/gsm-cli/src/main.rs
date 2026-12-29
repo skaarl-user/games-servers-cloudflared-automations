@@ -54,7 +54,8 @@ fn main() -> ExitCode {
 
 fn show_config(sources: bool) -> Result<(), Box<dyn Error>> {
     let directories = ConfigDirectories::from_environment(|name| std::env::var_os(name))?;
-    let resolved = resolve(directories.read()?).map_err(|errors| describe(&errors))?;
+    let games = gsm_games::definitions()?;
+    let resolved = resolve(directories.read()?, &games).map_err(|errors| describe(&errors))?;
     match io::stdout().write_all(resolved.to_toml(sources).as_bytes()) {
         // The reader stopped early, for example `gsm config show | head -1`.
         Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(()),

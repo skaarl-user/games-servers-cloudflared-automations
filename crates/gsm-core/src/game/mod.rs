@@ -8,6 +8,7 @@ mod definition;
 mod path;
 mod plan;
 mod properties;
+mod setting;
 mod template;
 mod version;
 
@@ -18,5 +19,6 @@ pub use definition::{
 pub use path::RelativePath;
 pub use plan::{StartError, StartInput, StartPlan};
 pub use properties::PropertyName;
+pub use setting::{Choice, Setting, SettingKind};
 pub use template::{Placeholder, Template};
 pub use version::Version;

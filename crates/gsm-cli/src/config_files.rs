@@ -256,7 +256,7 @@ mod tests {
         }
         let files = read(root.path()).unwrap();
         assert_eq!(files.len(), 3);
-        assert_eq!(gsm_core::config::resolve(files).unwrap_err().len(), 3);
+        assert_eq!(gsm_core::config::resolve(files, &[]).unwrap_err().len(), 3);
     }
 
     #[test]

@@ -16,6 +16,7 @@ path = "src/main.rs"
 [dependencies]
 clap.workspace = true
 gsm-core.workspace = true
+gsm-games.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

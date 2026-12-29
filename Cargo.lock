@@ -469,6 +469,7 @@ version = "0.1.0-rc"
 dependencies = [
  "clap",
  "gsm-core",
+ "gsm-games",
  "tempfile",
 ]
 

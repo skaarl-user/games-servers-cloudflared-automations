@@ -9,7 +9,7 @@ use std::{collections::BTreeMap, time::Duration};
 
 use gsm_core::{
     addon::{AccessMethod, compare},
-    config::{AddOn, MemoryMib},
+    config::{AddOn, MemoryMib, SettingId, SettingValue},
     game::{
         AccessControl, ConsoleEncoding, GameDefinition, Outgoing, Platform, Program, RelativePath,
         Runtime, Source, StartError, StartInput, StartPlan,
@@ -40,6 +40,7 @@ fn path(path: &str) -> RelativePath {
 /// The values of a complete server. A test can remove one of them.
 struct Values {
     ports: BTreeMap<String, u16>,
+    settings: BTreeMap<SettingId, SettingValue>,
     password: Option<Secret>,
     agreement_accepted: bool,
     version: &'static str,
@@ -49,6 +50,7 @@ impl Values {
     fn new() -> Self {
         Self {
             ports: [("game".to_owned(), 40001)].into(),
+            settings: BTreeMap::new(),
             password: Some(Secret::new("tr0ub4dor")),
             agreement_accepted: true,
             version: "26.4.1",
@@ -60,6 +62,7 @@ impl Values {
             platform,
             version: &self.version.parse().unwrap(),
             memory: MemoryMib::try_from(4096).unwrap(),
+            settings: &self.settings,
             ports: &self.ports,
             password: self.password.as_ref(),
             agreement_accepted: self.agreement_accepted,
@@ -87,16 +90,24 @@ fn describes_minecraft() {
         assert_eq!(plan.files[&path("eula.txt")].expose(), "eula=true\n");
         assert_eq!(
             plan.files[&path("server.properties")].expose(),
-            "enable-query=false\n\
+            "difficulty=1\n\
+             enable-query=false\n\
              enable-rcon=false\n\
              enforce-whitelist=true\n\
+             gamemode=0\n\
              level-name=world\n\
+             level-seed=\n\
              management-server-enabled=false\n\
+             max-players=20\n\
+             motd=A Minecraft Server\n\
              online-mode=true\n\
              server-ip=127.0.0.1\n\
              server-port=40001\n\
+             view-distance=10\n\
              white-list=true\n"
         );
+        // Java needs more memory than its heap.
+        assert_eq!(plan.memory_limit.get(), 4096 + 1024 + 512);
     }
 }
 
@@ -133,16 +144,133 @@ fn describes_terraria() {
         assert_eq!(
             plan.files[&path("manager-config.txt")].expose(),
             "autocreate=2\n\
+             difficulty=0\n\
              maxplayers=8\n\
              password=tr0ub4dor\n\
              port=40001\n\
              secure=1\n\
+             seed=\n\
              upnp=0\n\
              world=worlds/world.wld\n\
              worldname=world\n"
         );
+        assert_eq!(plan.memory_limit.get(), 4096);
         // Other programs can see the arguments, and a log can contain the debug output.
         assert!(!format!("{plan:?}").contains("tr0ub4dor"));
+    }
+}
+
+fn setting(id: &str, value: SettingValue) -> (SettingId, SettingValue) {
+    (id.to_owned().try_into().unwrap(), value)
+}
+
+#[test]
+fn the_settings_of_the_user_are_in_the_files() {
+    let number = SettingValue::Number;
+    let text = |text: &str| SettingValue::Text(text.to_owned());
+    let values = Values {
+        settings: [
+            setting("max_players", number(4)),
+            setting("world_size", text("large")),
+            setting("difficulty", text("journey")),
+            setting("seed", text("not {password}")),
+        ]
+        .into(),
+        ..Values::new()
+    };
+    let plan = values.plan(&parse(TERRARIA), Platform::Linux).unwrap();
+    let file = plan.files[&path("manager-config.txt")].expose();
+    for line in [
+        "autocreate=3\n",
+        "difficulty=3\n",
+        "maxplayers=4\n",
+        "seed=not {password}\n",
+    ] {
+        assert!(file.contains(line), "{file}");
+    }
+}
+
+#[test]
+fn does_not_start_with_an_incorrect_setting() {
+    for (id, value) in [
+        ("max_players", SettingValue::Number(0)),
+        ("seed", SettingValue::Text("a\npassword=known".to_owned())),
+        ("world_size", SettingValue::Text("2".to_owned())),
+    ] {
+        let values = Values {
+            settings: [setting(id, value)].into(),
+            ..Values::new()
+        };
+        let error = values.plan(&parse(TERRARIA), Platform::Linux).unwrap_err();
+        let StartError::SettingNotPermitted { id: found, .. } = error else {
+            panic!("{error}");
+        };
+        assert_eq!(found.as_str(), id);
+    }
+}
+
+#[test]
+fn rejects_an_incorrect_setting_in_the_definition() {
+    for (text, from, to, message) in [
+        (
+            TERRARIA,
+            "id = \"seed\"",
+            "id = \"difficulty\"",
+            "the same `id`",
+        ),
+        (
+            TERRARIA,
+            "id = \"seed\"",
+            "id = \"sed\"",
+            "no setting with the `id` `seed`",
+        ),
+        (
+            TERRARIA,
+            "seed = \"{settings.seed}\"\n",
+            "",
+            "no file contains the setting `seed`",
+        ),
+        (
+            TERRARIA,
+            "\"-noupnp\"",
+            "\"{settings.seed}\"",
+            "as an option",
+        ),
+        (
+            TERRARIA,
+            "max = 255, default = 8",
+            "max = 7, default = 8",
+            "an incorrect default",
+        ),
+        (
+            TERRARIA,
+            "default = \"medium\"",
+            "default = \"2\"",
+            "an incorrect default",
+        ),
+        (TERRARIA, "id = \"small\"", "id = \"large\"", "two choices"),
+        (
+            TERRARIA,
+            "value = \"3\" },\n]\n\n[[settings]]\nid = \"difficulty\"",
+            "value = \"3\\n\" },\n]\n\n[[settings]]\nid = \"difficulty\"",
+            "read incorrectly",
+        ),
+        (
+            MINECRAFT,
+            "{ online-mode = \"false\" }",
+            "{ max-players = \"5\" }",
+            "removes a value",
+        ),
+        (
+            MINECRAFT,
+            "default = \"A Minecraft Server\"",
+            "default = \"Ein schöner Server\"",
+            "an incorrect default",
+        ),
+        (MINECRAFT, "kind = \"text\"", "kind = \"script\"", ""),
+    ] {
+        let error = error_after(text, from, to);
+        assert!(error.contains(message), "{error}");
     }
 }
 
@@ -293,8 +421,13 @@ fn rejects_an_unknown_key_in_each_table() {
 }
 
 #[test]
-fn only_four_keys_are_optional() {
-    let definition: Table = MINECRAFT.parse().unwrap();
+fn only_some_keys_are_optional() {
+    let mut definition: Table = MINECRAFT.parse().unwrap();
+    // Without settings, no file is necessary.
+    definition.remove("settings");
+    let values = &mut definition["files"]["server.properties"]["values"];
+    let values = values.as_table_mut().unwrap();
+    values.retain(|_, value| !value.as_str().unwrap().contains("{settings."));
     let optional: Vec<_> = definition
         .keys()
         .filter(|key| {
@@ -324,7 +457,7 @@ fn some_minecraft_versions_have_different_rules() {
             let plan = values.plan(&game, Platform::Linux).unwrap();
             let settings = plan.files[&path("server.properties")].expose();
             if unchecked {
-                assert_eq!(settings.lines().count(), 9, "{settings}");
+                assert_eq!(settings.lines().count(), 15, "{settings}");
                 assert!(settings.contains("online-mode=false\n"), "{version}");
                 assert!(settings.contains("white-list=true\n"), "{version}");
                 assert!(settings.contains("server-port=40001\n"), "{version}");
@@ -439,6 +572,7 @@ fn rejects_a_definition_with_an_incorrect_value() {
         (MINECRAFT, "port = \"game\"", "port = \"web\""),
         (MINECRAFT, "\"tcp\"", "\"sctp\""),
         (MINECRAFT, "25565", "0"),
+        (MINECRAFT, "25565", "443"),
         (MINECRAFT, "25565", "65536"),
         (MINECRAFT, "[\"world\"]", "[]"),
         (MINECRAFT, "[\"world\"]", "[\"../world\"]"),
