@@ -22,6 +22,7 @@ Before each published build, do these steps on `develop`:
 - An RC does not come from `develop`, or a stable version does not come from `main`.
 - The format is incorrect, or a number is too large for Windows Installer (255.255.65535).
 - The crates have different versions.
+- The workflow files are not the same as on `main`. GitHub then refuses the draft release [2].
 - GitHub does not answer. A failed request must not look like an empty list.
 
 If a draft release is incorrect, delete the draft before you use its version again. Nobody received this version.
@@ -53,6 +54,8 @@ The update manifest does not exist yet. Session 8 or 9 adds its version to this 
 ### Start a workflow
 
 GitHub shows a workflow only after its file is on `main`.
+If a pull request changes a workflow file, the owner must merge `develop` into `main` before the next RC.
+Reason: only a token with the permission "Workflows" can make the draft release, and the workflow cannot get this permission.
 
 - Claude starts `rc.yml` on the branch `develop`, only when the owner asks for a build.
 - The owner starts `release.yml` on the branch `main`.
@@ -92,3 +95,4 @@ To remove the software, open **Settings**, **Apps**, **Installed apps**. Then re
 ## Sources
 
 1. [Immutable releases, GitHub](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
+2. [Create a release, GitHub](https://docs.github.com/en/rest/releases/releases#create-a-release)
