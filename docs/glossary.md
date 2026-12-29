@@ -45,6 +45,7 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Port forwarding | A router rule that sends the traffic of one port to one computer. |
 | Private file | A file that only its user can read. |
 | Quick Tunnel | A temporary Cloudflare tunnel that does not need an account. |
+| Relay | The connection that carries the traffic of the players from the daemon into the isolation. |
 | Release candidate (RC) | A pre-release build from `develop`. |
 | Release key | The Ed25519 key in PIV slot 9c of a YubiKey that signs the manifest of each release. |
 | Release signature | The signature that the owner makes with the release key. The updater verifies it. |
@@ -64,4 +65,6 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Update channel | A sequence of releases that the updater follows: `stable` or `rc`. |
 | UPnP | A protocol that lets software add port forwarding rules to a router. |
 | User | A person who installs and operates the software. |
+| Virtual drive | A drive letter that shows a directory as the root of a drive. The command `subst` also makes it. |
+| Window station | A Windows object that contains desktops and one clipboard. The user sees only the station `WinSta0`. |
 | Windows Sandbox | A temporary, isolated Windows on the same computer. It deletes everything when it closes. |

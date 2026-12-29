@@ -2,7 +2,6 @@
 # The rules are in CLAUDE.md, sections "GitHub Actions" and "Versions".
 #
 # This pipeline is not complete. Do not publish a stable release before later sessions add these tests:
-# - the isolation of the game servers on Windows (Session 4)
 # - the update from the last published version, the rollback, and the version of the update manifest (Session 9)
 name: Stable release
 
@@ -64,8 +63,12 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           mkdir -p dist ~/.cargo/registry
+          # The isolation tests start `bubblewrap` in the container (docs/setup/development.md).
+          sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0
           in_container() {
             docker run --rm --user "$(id -u):$(id -g)" \
+              --security-opt seccomp=unconfined --security-opt systempaths=unconfined \
+              --security-opt apparmor=unconfined \
               --volume "$PWD:/workspace" --volume "$HOME/.cargo/registry:/opt/cargo/registry" \
               gsm-dev "$@"
           }
@@ -113,9 +116,36 @@ jobs:
           if-no-files-found: error
           retention-days: 5
 
+  isolation:
+    name: Isolation tests on Windows
+    needs: [version, checks]
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The cache contains only downloaded source code, and no compiled files.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - run: >-
+          cargo build --release --locked --package gsm-launcher --features isolation-test
+          --target x86_64-pc-windows-msvc
+      # The owner accepted the agreement of Minecraft for these tests.
+      - run: packaging/windows/test-isolation.ps1 -Programs target/x86_64-pc-windows-msvc/release -AcceptMinecraftEula
+
   draft:
     name: Draft release
-    needs: [version, checks, windows]
+    needs: [version, checks, isolation, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

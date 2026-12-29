@@ -1,8 +1,8 @@
 use std::{collections::BTreeMap, error::Error, fmt};
 
 use super::{
-    GameDefinition, Outgoing, Placeholder, Platform, Program, RelativePath, Runtime, ServerFile,
-    properties::is_plain_value,
+    ConsoleEncoding, GameDefinition, Outgoing, Placeholder, Platform, Program, RelativePath,
+    Runtime, ServerFile, properties::is_plain_value,
 };
 use crate::{config::MemoryMib, text::Secret};
 
@@ -31,6 +31,8 @@ pub struct StartPlan {
     pub program: Program,
     /// The final arguments.
     pub args: Vec<String>,
+    /// The encoding of the console commands.
+    pub console_encoding: ConsoleEncoding,
     /// The full contents of each file that the daemon must write first.
     ///
     /// The contents can include the password of the server.
@@ -122,6 +124,7 @@ impl GameDefinition {
             runtime: start.runtime,
             program: start.program.clone(),
             args,
+            console_encoding: start.console_encoding,
             files,
             outgoing: self.outgoing,
         })

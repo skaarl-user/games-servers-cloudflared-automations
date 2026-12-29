@@ -33,9 +33,13 @@ Only `outgoing`, `agreement`, and `files` can be absent.
 | `runtime` | `java`, `xna`, or `none` |
 | `program` | `{java}`, or a program in the directory of the server. Use `{java}` only with the runtime `java`. |
 | `args` | The list of arguments. There is no shell. |
+| `console_encoding` | Optional: the encoding of the console commands, `utf-8` or `utf-16`. The default is `utf-8`. |
 
 - The current directory is the directory of the server. Use only relative paths.
 - The source of the server files gives the version of Java.
+- On Windows, the daemon must start each game with the runtime `java` on a [virtual drive](../adr/0011-game-server-isolation.md#virtual-drive-for-java-on-windows).
+- The Terraria server for Windows reads its commands in UTF-16. The version for Linux reads UTF-8.
+  With an incorrect encoding, the server ignores the stop command and does not save the world.
 - `{memory_mib}` is the memory setting of the user. Java needs more memory than its `-Xmx` value.
   Thus, Session 6 must set the memory limit of the isolation higher, or the definition must use a smaller value.
 

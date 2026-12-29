@@ -53,8 +53,9 @@ Use AppContainer on Windows. Use `bubblewrap` and Landlock on Linux.
 |---|---|---|
 | Files | AppContainer. Each game server has its own identity and its own directory. | `bubblewrap` shows only the system programs and the directory of the server |
 | Other programs | AppContainer, and a rule that refuses new child processes | Own process list. Landlock refuses signals and abstract sockets. |
+| Desktop of the user | A hidden desktop for each game server, and a job object that refuses the clipboard and the windows of other programs | `bubblewrap` does not show the sockets of the desktop |
 | Network | No network right for Terraria. The right `internetClient` for Minecraft. | No network for Terraria. Only outgoing port 443 for Minecraft, through Landlock. |
-| Resources | Job object: memory limit, and a stop of all processes | `systemd` limits, and a stop with the daemon |
+| Resources | Job object: memory limit, and a stop of all processes | `systemd` limits for the memory and the number of processes, and a stop with the daemon |
 | Rights | No administrator rights | No capabilities, and `no_new_privs` |
 
 - The game definition contains the outgoing access: `none` or `https`. The default is `none`.
@@ -80,6 +81,46 @@ flowchart LR
 - On Windows, the private pipe permits only the identity of this game server. On Linux, it is a Unix socket in the isolation.
 - The daemon limits the number of connections in total and for each address.
 - The first release carries only TCP.
+- If the daemon fails, the launcher sends the stop command to the game server. Thus, the server can save the world.
+
+### Rules for Windows
+
+- Set the rights of a server directory only one time, when the software makes the directory. Later, only examine them.
+  Reason: a hacked game server can put a link into its directory. A later change could then apply to a different directory.
+- The launcher and Java must be in `Program Files`, because all apps can read this directory. If they are not there, do not start the server.
+- Give the game server an environment without data of the user. All directories of the user become the directory of the server.
+- Set the name of the computer in this environment to `game-server`. Reason: Terraria sends this name to each person who connects.
+
+### Desktop of the user on Windows
+
+AppContainer alone does not protect the desktop of the user. In our first test, the attacker could read the clipboard.
+The cause: Windows permits all apps to use the desktop, because an app must be able to show its window.
+
+- Start each game server on its own hidden desktop. Such a desktop has its own windows and gets no keys.
+- Put the hidden desktops into a window station that is not the station of the user. It has a different clipboard.
+- Set all limits for the user interface in the job object. They also apply if the attacker opens the desktop of the user again.
+- If Windows cannot make the hidden desktop or set the limits, do not start the game server.
+
+All game servers of one user share the hidden window station, but they have no right to its clipboard. Only an administrator can make more stations.
+
+### Virtual drive for Java on Windows
+
+Minecraft asks Java for the real path of its files. Java then reads the name of each parent folder, up to `C:\`.
+AppContainer refuses this. In our test, the function `Path.toRealPath` failed with the normal path.
+
+- Show the directory of each Java game server as the root of a virtual drive, for example `R:\`. The game server then sees no parent folder.
+- This is the same function as the command `subst`. It needs no administrator rights, and it does not change the isolation.
+- Windows keeps the letter when the daemon stops, because the game server must save the world. The next start uses the same letter again.
+- The user sees the drive while the game server operates. Windows has 26 letters, so approximately 20 Java servers can operate at the same time.
+
+Windows also does not tell an app the properties and the free space of its drive. Minecraft continues without this data.
+
+### Rules for Linux
+
+- Refuse to start if the kernel does not have Landlock ABI version 6 (Linux 6.12). Use the functions of version 10 if they are available.
+- If the computer uses `systemd`, a failure of the memory limit prevents the start.
+- If it does not use `systemd`, there is no memory limit. The software tells the user.
+- Set the host name in the isolation to `game-server`.
 
 ### Check before each start
 
@@ -106,14 +147,18 @@ A test program does the actions of an attacker in the isolation. Each action mus
 - Connect to the local network, to `localhost`, to the local protocol, and to a socket of a different program.
 - Start a child process, stop a different process, and read its memory.
 - Use a link to make the daemon copy a file of the user.
+- On Windows: read the clipboard, copy the screen, read the keys that the user presses, and find a window of the user.
+  The attacker tries this on its own desktop, and then on the desktop of the user.
+- On Windows: make a drive letter for the programs of the user. An attacker could replace the drive of a different game server.
 
 Then the real Minecraft and Terraria servers must start, accept a player, save the world, and stop.
 
 ### If a game does not operate in AppContainer
 
 - Do not release this game for Windows. Do not decrease the isolation.
-- Java 24 and later read the parent folders of their files at the start. AppContainer refuses this [6].
-- Test these corrections in this order: rights to list only the parent folders, a virtual drive, and a small Java agent.
+- Early versions of Java 24 and 25 read the parent folders of their files at the start [6]. Java 25.0.5.1 starts without a correction.
+- If the virtual drive is not sufficient for a game, test a small Java agent.
+- Do not use rights to list the parent folders. They need administrator rights for `C:\`, and they show the folder names of the user.
 - The reserve is a separate Windows account with more limits. It needs a new ADR and the approval of the owner.
 
 ## Effects
@@ -125,12 +170,15 @@ Then the real Minecraft and Terraria servers must start, accept a player, save t
 - The Windows firewall rule is for `gsmd`, not for Java. The same rule is sufficient for each game.
 - `bubblewrap` is a necessary dependency of the Arch Linux package.
 - If a kernel does not permit `bubblewrap`, the software does not start a game server. It tells the user the cause.
-- The isolation adds one small program and approximately ten Windows functions to our source code.
+- The isolation adds one small program and 40 Windows functions to our source code. The first estimate was ten.
 
 ### Remaining risks
 
 - A defect in the operating system can open the isolation. Microsoft corrects such defects as security defects [2].
 - Minecraft can send its own data to the internet, because it must connect to Mojang.
+- On Windows, a hacked game server can ask Windows for the name of the computer and of the user. The environment does not contain them.
+- On Linux, a program on the same computer can connect to the Minecraft server directly, without the relay.
+- When Windows stops, the game server gets the signal at the same time as the daemon. A server without a handler can lose its last changes.
 - Minecraft can possibly connect to other devices in the local network. On Windows, this occurs when the network type is "Public" [7].
 - On Linux, Minecraft can connect to port 443 of each address. It can send UDP data until Landlock ABI version 10 [5].
 - A hacked game server can send hostile data to its players.
@@ -140,8 +188,12 @@ Then the real Minecraft and Terraria servers must start, accept a player, save t
 The results are in [the experiments](../research/architecture-experiments.md#isolation-on-linux).
 
 - Linux: all attacks failed with the two layers. The real Terraria server operated without a network, and the relay carried its traffic.
-- Windows: **nobody tested this design.** Two other projects started Java in AppContainer on Windows 11 [6][8].
-- The isolation tests on Windows must pass before we write the code for the games.
+- Linux: the [isolation tests](../setup/isolation-tests.md) of the implementation pass, also with Java 25 and the real servers of Minecraft and Terraria.
+- Windows: all isolation tests passed in Windows Sandbox on 2026-12-29, with and without administrator rights.
+- Windows: the real Minecraft and Terraria servers started in the isolation, accepted a player, saved the world, and stopped.
+- Windows Sandbox had no internet access. Thus, it did not show which connections to the internet are possible.
+- Two other projects started Java in AppContainer on Windows 11 [6][8].
+- The tests must pass again in `rc.yml`, which has internet access, before the first release.
 
 ## Sources
 

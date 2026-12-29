@@ -76,6 +76,23 @@ pub struct Start {
     pub program: Program,
     /// The arguments. Other programs can see them, so they cannot contain a password.
     pub args: Vec<Template>,
+    /// The encoding of the console commands.
+    #[serde(default)]
+    pub console_encoding: ConsoleEncoding,
+}
+
+/// The encoding in which a server program reads its console commands.
+///
+/// With an incorrect encoding, the server ignores all commands. It then does not save the world when it stops.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum ConsoleEncoding {
+    /// UTF-8.
+    #[default]
+    #[serde(rename = "utf-8")]
+    Utf8,
+    /// UTF-16, with the low byte first. Some programs for Windows use it, for example the Terraria server.
+    #[serde(rename = "utf-16")]
+    Utf16,
 }
 
 /// The software that a server program needs.

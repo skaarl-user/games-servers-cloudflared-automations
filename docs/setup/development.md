@@ -21,14 +21,22 @@ Make the container again when `Containerfile` or `rust-toolchain.toml` changes.
 With rootless Podman:
 
 ```sh
-podman run --rm --interactive --tty --userns=keep-id:uid=1000,gid=1000 --volume "$PWD:/workspace" gsm-dev
+podman run --rm --interactive --tty --userns=keep-id:uid=1000,gid=1000 \
+  --security-opt seccomp=unconfined --security-opt unmask=ALL --volume "$PWD:/workspace" gsm-dev
 ```
 
 With Docker:
 
 ```sh
-docker run --rm --interactive --tty --user "$(id -u):$(id -g)" --volume "$PWD:/workspace" gsm-dev
+docker run --rm --interactive --tty --user "$(id -u):$(id -g)" \
+  --security-opt seccomp=unconfined --security-opt systempaths=unconfined --security-opt apparmor=unconfined \
+  --volume "$PWD:/workspace" gsm-dev
 ```
+
+The options `--security-opt` let `bubblewrap` make the isolation of a game server in the container.
+They decrease the separation of the container from your computer. Thus, use them only for this container, and run only our code in it.
+Without them, the isolation tests fail, because the software then does not start a game server.
+On Ubuntu 24.04, the computer must also permit user namespaces: `sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0`.
 
 These commands operate in the container:
 
@@ -48,7 +56,7 @@ These commands operate in the container:
 | `format` | The format of the code (`rustfmt`) |
 | `lint` | The code for Linux and for Windows (Clippy). Each warning is an error. |
 | `unsafe` | Each crate other than `gsm-os` forbids `unsafe` code ([ADR 0010](../adr/0010-unsafe-code.md)) |
-| `test` | All tests on Linux |
+| `test` | All tests on Linux, with the [isolation tests](isolation-tests.md) |
 | `docs` | The documentation in the code |
 | `dependencies` | Licenses, sources, and forbidden crates (`cargo-deny`) |
 | `advisories` | Known defects of the dependencies (`cargo-audit`) |

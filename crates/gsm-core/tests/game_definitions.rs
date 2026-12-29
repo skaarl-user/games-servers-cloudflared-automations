@@ -11,8 +11,8 @@ use gsm_core::{
     addon::{AccessMethod, compare},
     config::{AddOn, MemoryMib},
     game::{
-        GameDefinition, Outgoing, Platform, Program, RelativePath, Runtime, Source, StartError,
-        StartInput, StartPlan,
+        ConsoleEncoding, GameDefinition, Outgoing, Platform, Program, RelativePath, Runtime,
+        Source, StartError, StartInput, StartPlan,
     },
     text::Secret,
 };
@@ -96,13 +96,24 @@ fn describes_minecraft() {
 fn describes_terraria() {
     let game = parse(TERRARIA);
     assert_eq!(game.source, Source::SteamLibrary { app: 105_600 });
-    for (platform, runtime, program) in [
-        (Platform::Windows, Runtime::Xna, "TerrariaServer.exe"),
-        (Platform::Linux, Runtime::None, "TerrariaServer.bin.x86_64"),
+    for (platform, runtime, program, encoding) in [
+        (
+            Platform::Windows,
+            Runtime::Xna,
+            "TerrariaServer.exe",
+            ConsoleEncoding::Utf16,
+        ),
+        (
+            Platform::Linux,
+            Runtime::None,
+            "TerrariaServer.bin.x86_64",
+            ConsoleEncoding::Utf8,
+        ),
     ] {
         let plan = Values::new().plan(&game, platform).unwrap();
         assert_eq!(plan.runtime, runtime);
         assert_eq!(plan.program, Program::File(path(program)));
+        assert_eq!(plan.console_encoding, encoding);
         assert_eq!(plan.outgoing, Outgoing::None);
         assert_eq!(
             plan.files[&path("manager-config.txt")].expose(),
@@ -323,6 +334,7 @@ fn rejects_a_definition_with_an_incorrect_value() {
         (TERRARIA, "TerrariaServer.exe", "C:/Windows/cmd.exe"),
         (TERRARIA, "TerrariaServer.exe", "../cmd.exe"),
         (TERRARIA, "105600", "\"105600\""),
+        (TERRARIA, "\"utf-16\"", "\"latin-1\""),
     ] {
         error_after(text, from, to);
     }

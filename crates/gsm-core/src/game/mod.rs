@@ -11,8 +11,8 @@ mod properties;
 mod template;
 
 pub use definition::{
-    AccessControl, Agreement, GameDefinition, Outgoing, Platform, Port, Program, Ready, Runtime,
-    ServerFile, Source, Start, Stop,
+    AccessControl, Agreement, ConsoleEncoding, GameDefinition, Outgoing, Platform, Port, Program,
+    Ready, Runtime, ServerFile, Source, Start, Stop,
 };
 pub use path::RelativePath;
 pub use plan::{StartError, StartInput, StartPlan};
