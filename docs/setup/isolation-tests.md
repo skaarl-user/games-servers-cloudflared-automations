@@ -55,6 +55,8 @@ The normal version of Minecraft is 26.4.1, with Java 25. To test a different ver
 | 1.17 to 1.20.4 | 17 |
 | 1.2.5 to 1.16.5 | 8 |
 
+With `--only games`, the program does only the tests 4 to 6. Use it for one more version of a game, after a complete test on the same computer.
+
 The Linux kernel must be version 6.12 or later. In the development container, use the options from [its page](development.md#use-the-container).
 
 ## Windows Sandbox
@@ -109,6 +111,8 @@ The addresses, names, and hashes of the six downloads are in `test-isolation.ps1
 ## GitHub
 
 The job "Isolation tests on Windows" of `rc.yml` and `release.yml` uses the same script on Windows Server 2025. It also does the tests with and without administrator rights.
+The job "Windows build" makes the test programs, also the unit tests of `gsm-os` and `gsm-games`.
+`rc.yml` does not repeat the job if it passed before with the same files. See [tests that passed before](builds.md#tests-that-passed-before).
 If this job fails, the workflow makes no draft release. See [builds](builds.md#workflows).
 
 ## Limits

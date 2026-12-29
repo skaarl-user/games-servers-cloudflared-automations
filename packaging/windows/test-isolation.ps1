@@ -51,13 +51,13 @@ function Invoke-Test {
   # Only the option -AcceptMinecraftEula makes this file.
   if (Test-Path "$directory\minecraft\server.jar") { $options += '--minecraft', "$directory\minecraft" }
   if (Test-Path "$directory\terraria\1462\Windows") { $options += '--terraria', "$directory\terraria\1462\Windows" }
-  # The kit for the Sandbox contains the unit tests. On GitHub, cargo starts them.
   Get-ChildItem "$directory\gsm-*-tests.exe" | ForEach-Object { Invoke-Program $_.Name }
   Invoke-Program gsm-isolation-test.exe $options
   # An old version of Minecraft, with Java 8 and with the correction for Log4Shell.
+  # The first start of the program did the attacks. They do not use Java, so the second start does only the games.
   if (Test-Path "$directory\minecraft-old\server.jar") {
     Invoke-Program gsm-isolation-test.exe '--java', "$directory\java8", `
-      '--minecraft', "$directory\minecraft-old", '--minecraft-version', '1.16.5'
+      '--minecraft', "$directory\minecraft-old", '--minecraft-version', '1.16.5', '--only', 'games'
   }
 }
 
