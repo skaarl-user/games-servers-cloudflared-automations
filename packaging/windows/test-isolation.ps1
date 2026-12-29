@@ -15,7 +15,7 @@ The script uses Windows PowerShell 5.1, because Windows Sandbox does not contain
 [CmdletBinding()]
 param(
   # The directory that contains gsm-launcher.exe and gsm-isolation-test.exe.
-  # It can also contain the unit tests (gsm-os-tests.exe) and the downloaded files of the other programs.
+  # It can also contain the unit tests (gsm-*-tests.exe) and the downloaded files of the other programs.
   [string] $Programs,
   # Tests the real Minecraft server. Use this option only if you accept its agreement: https://aka.ms/MinecraftEULA
   [switch] $AcceptMinecraftEula,
@@ -52,7 +52,7 @@ function Invoke-Test {
   if (Test-Path "$directory\minecraft\server.jar") { $options += '--minecraft', "$directory\minecraft" }
   if (Test-Path "$directory\terraria\1462\Windows") { $options += '--terraria', "$directory\terraria\1462\Windows" }
   # The kit for the Sandbox contains the unit tests. On GitHub, cargo starts them.
-  if (Test-Path "$directory\gsm-os-tests.exe") { Invoke-Program gsm-os-tests.exe }
+  Get-ChildItem "$directory\gsm-*-tests.exe" | ForEach-Object { Invoke-Program $_.Name }
   Invoke-Program gsm-isolation-test.exe $options
 }
 
@@ -123,7 +123,7 @@ $complete = $true
 function Install-All {
   New-Item -ItemType Directory -Force $directory | Out-Null
   Copy-Item "$Programs\gsm-launcher.exe", "$Programs\gsm-isolation-test.exe", $PSCommandPath $directory
-  if (Test-Path "$Programs\gsm-os-tests.exe") { Copy-Item "$Programs\gsm-os-tests.exe" $directory }
+  Copy-Item "$Programs\gsm-*-tests.exe" $directory
   $steps = @(
     { Install-Package (Get-VerifiedFile @java) "INSTALLDIR=`"$directory\java`"" }
     { Install-Package (Get-VerifiedFile @xna) }

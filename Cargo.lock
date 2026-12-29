@@ -503,6 +503,7 @@ name = "gsm-launcher"
 version = "0.1.0-rc"
 dependencies = [
  "gsm-core",
+ "gsm-games",
  "gsm-os",
  "landlock",
  "rustix",

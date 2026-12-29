@@ -11,7 +11,7 @@ publish.workspace = true
 
 [features]
 # The program that does the actions of an attacker. A release does not contain it.
-isolation-test = ["dep:gsm-core", "dep:landlock", "dep:rustix", "dep:serde", "dep:serde_json", "gsm-os/isolation-test"]
+isolation-test = ["dep:gsm-core", "dep:gsm-games", "dep:landlock", "dep:rustix", "dep:serde", "dep:serde_json", "gsm-os/isolation-test"]
 
 [[bin]]
 name = "gsm-launcher"
@@ -28,6 +28,7 @@ required-features = ["isolation-test"]
 
 [dependencies]
 gsm-core = { workspace = true, optional = true }
+gsm-games = { workspace = true, optional = true }
 gsm-os.workspace = true
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }

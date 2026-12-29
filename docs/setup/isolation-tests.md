@@ -9,7 +9,9 @@ The program does these tests in this order:
 2. The attacks in the isolation, without and with outgoing connections.
 3. The start and the stop: the stop command, the time limit, a stop by force, the end of the daemon, and the memory limit.
 4. With the option `--java`: a small Java server.
-5. With the options `--java` and `--minecraft`: the real Minecraft server with the status request of a player, a saved world, and a stop.
+5. With the options `--java` and `--minecraft`: the real Minecraft server. The start and the files come from its [definition](../architecture/game-definitions.md).
+   The test asks for the status as a player, and then stops the server. The server must save its world.
+   Then the test makes a backup, deletes the world, and restores it. The server must operate again with this world.
 6. With the option `--terraria`: the real Terraria server with the same steps.
 
 A release does not contain this program. The Cargo feature `isolation-test` adds it.
@@ -37,7 +39,7 @@ Use `--minecraft` only if you accept the [Minecraft EULA](https://aka.ms/Minecra
 
 ```sh
 cargo build --package gsm-launcher --all-features
-target/debug/gsm-isolation-test --java <directory of a Java 25 JDK> --minecraft <directory with server.jar> \
+target/debug/gsm-isolation-test --java <directory of a JDK> --minecraft <directory with server.jar> \
   --terraria <directory with TerrariaServer.bin.x86_64>
 ```
 
@@ -80,14 +82,14 @@ The Sandbox can read `C:\gsm-isolation`, and it can write only into its director
 | File | Source |
 |---|---|
 | `gsm-launcher.exe`, `gsm-isolation-test.exe` | The first command below |
-| `gsm-os-tests.exe` | The unit tests of `gsm-os`. The second command below makes them with a different name. |
+| `gsm-os-tests.exe`, `gsm-games-tests.exe` | The unit tests of `gsm-os` and `gsm-games`. The second command below makes them with different names. |
 | `test-isolation.ps1` | [`packaging/windows/`](../../packaging/windows/test-isolation.ps1) |
 | `gsm-isolation.wsb`, `isolation-in-sandbox.ps1` | [`packaging/windows/sandbox/`](../../packaging/windows/sandbox) |
 | `results` | An empty directory |
 
 ```sh
 cargo build --release --locked --package gsm-launcher --features isolation-test --target x86_64-pc-windows-gnu
-cargo test --release --locked --no-run --package gsm-os --all-features --target x86_64-pc-windows-gnu
+cargo test --release --locked --no-run --package gsm-os --package gsm-games --all-features --target x86_64-pc-windows-gnu
 ```
 
 The addresses and the hashes of the four downloads are in `test-isolation.ps1`. A file in the kit directory must keep its original name.
