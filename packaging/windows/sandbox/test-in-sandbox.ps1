@@ -25,22 +25,28 @@ $directory = "$env:ProgramFiles\gsm"
 $program = "$directory\gsm.exe"
 $shortcut = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\gsm early test.lnk"
 
-# CiTool shows the policy that Windows applies. The registry shows only the policy that somebody requested.
+$policyKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy'
+$policyValue = 'VerifiedAndReputablePolicyState'
+
+# This is the state that Windows applies to programs. The registry shows only the state that somebody requested.
+# CiTool cannot list the policies in Windows Sandbox. It gives the error 0x80073BC3, "system device not found".
 function Get-ControlState {
-  $list = '' | CiTool.exe --list-policies -json | Out-String | ConvertFrom-Json
-  $names = @($list.Policies | Where-Object { $_.IsEnforced } | ForEach-Object { $_.FriendlyName })
-  if ($names -contains 'VerifiedAndReputableDesktop') { 'On' }
-  elseif ($names -contains 'VerifiedAndReputableDesktopEvaluation') { 'Evaluation' }
-  else { 'Off' }
+  try {
+    $guard = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard
+    switch ($guard.UsermodeCodeIntegrityPolicyEnforcementStatus) {
+      0 { 'Off' }
+      1 { 'Evaluation' }
+      2 { 'On' }
+      default { 'Not known' }
+    }
+  } catch { 'Not known' }
 }
 
 function Set-ControlState([string] $State) {
   $value = @{ Off = 0; On = 1 }[$State]
-  Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' VerifiedAndReputablePolicyState $value -Type DWord
-  '' | CiTool.exe --refresh -json | Out-Null
-  $actual = Get-ControlState
-  # Evaluation does not block a program. Thus, it is sufficient for the tests that need the state Off.
-  if ($actual -ne $State -and ($State, $actual) -contains 'On') { throw "the state did not change to $State" }
+  Set-ItemProperty $policyKey $policyValue $value -Type DWord
+  $answer = '' | CiTool.exe --refresh -json | Out-String
+  if ($answer -notmatch '"OperationResult"\s*:\s*0\b') { throw "CiTool did not apply the state: $($answer.Trim())" }
 }
 
 # Windows Installer gives 1625 when a policy of Windows forbids the installation.
@@ -75,12 +81,18 @@ function Remove-Product {
 }
 
 # A test without a result must not look like a correct test. Each line shows the actual state of Smart App Control.
-function Show-Result([string] $Name, [string] $State, [scriptblock] $Test) {
+function Show-Result([string] $Name, [string] $Requested, [scriptblock] $Test) {
+  $state = 'Not known'
   try {
-    Set-ControlState $State
+    Set-ControlState $Requested
+    $state = Get-ControlState
     $result = & $Test
+    # Without the state On, only a blocked program is a proof.
+    if ($Requested -eq 'On' -and $state -ne 'On' -and $result -notlike 'BLOCKED*') {
+      $result = "NOT KNOWN ($result, but the state is not On)"
+    }
   } catch { $result = "NOT KNOWN ($($_.Exception.Message))" }
-  Write-Output ($format -f $Name, (Get-ControlState), $result)
+  Write-Output ($format -f $Name, $state, $result)
 }
 
 $packages = @(Get-ChildItem C:\kit -Filter *.msi)
@@ -90,21 +102,27 @@ Copy-Item $packages[0].FullName $msi
 # A browser adds this mark to a downloaded file. Thus, the test is the same as for the user.
 Set-Content $msi -Stream Zone.Identifier -Value '[ZoneTransfer]', 'ZoneId=3'
 
-$network = if (@(Get-NetAdapter | Where-Object { $_.Status -eq 'Up' }).Count -gt 0) { 'On' } else { 'Off' }
 Write-Output 'The test can continue for some minutes. Wait for the line "END OF THE TEST".', ''
 Write-Output "File:     $($packages[0].Name)"
 Write-Output "SHA-256:  $((Get-FileHash -Algorithm SHA256 $msi).Hash)"
 Write-Output "Windows:  $((Get-CimInstance Win32_OperatingSystem).Version)"
-Write-Output "Network:  $network"
-Write-Output "Smart App Control at the start: $(Get-ControlState)", ''
+$requested = (Get-ItemProperty $policyKey).$policyValue
+Write-Output "Smart App Control at the start: $(Get-ControlState) (value in the registry: $requested)", ''
 
 $format = '{0,-14} {1,-18} {2}'
 Write-Output ($format -f 'Test', 'Smart App Control', 'Result')
 Show-Result 'Installation' On { Invoke-Installer '/i' }
 # The subsequent tests start without the product.
-if (Test-Path $directory) { Show-Result 'Removal' On { Remove-Product } }
+if (Test-Path $directory) { Show-Result 'Removal' Off { Remove-Product } }
 Show-Result 'Installation' Off { Invoke-Installer '/i' }
 Show-Result 'Start of gsm' Off { Invoke-Program }
 Show-Result 'Start of gsm' On { Invoke-Program }
 Show-Result 'Removal' Off { Remove-Product }
-Write-Output '', 'END OF THE TEST'
+
+# Smart App Control needs the internet to ask its cloud service. Windows needs some time to find the internet.
+# Thus, the script shows this state at the end.
+$internet = try {
+  $connections = @(Get-NetConnectionProfile | ForEach-Object { $_.IPv4Connectivity; $_.IPv6Connectivity })
+  if ($connections -contains 'Internet') { 'Yes' } else { 'No' }
+} catch { "Not known ($($_.Exception.Message))" }
+Write-Output '', "Internet: $internet", '', 'END OF THE TEST'
