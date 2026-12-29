@@ -2,6 +2,8 @@
 //!
 //! The crate `gsm-deps` finds the methods that are available on the computer (ADR 0007).
 
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 
 /// A program of a different vendor that a game server or an add-on needs.
@@ -19,6 +21,18 @@ pub enum Dependency {
     Cloudflared,
     /// Tailscale.
     Tailscale,
+}
+
+/// The name for the user, for example `Java 25`.
+impl fmt::Display for Dependency {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Java { version } => write!(formatter, "Java {version}"),
+            Self::Xna => formatter.write_str("the XNA Framework"),
+            Self::Cloudflared => formatter.write_str("cloudflared"),
+            Self::Tailscale => formatter.write_str("Tailscale"),
+        }
+    }
 }
 
 /// One method to install a dependency on this computer.

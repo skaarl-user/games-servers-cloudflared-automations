@@ -562,6 +562,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "gsmd"
+version = "0.1.0-rc"
+dependencies = [
+ "aws-lc-rs",
+ "gsm-core",
+ "gsm-deps",
+ "gsm-games",
+ "gsm-net",
+ "gsm-os",
+ "tempfile",
+ "tokio",
+ "toml",
+]
+
+[[package]]
 name = "h2"
 version = "0.4.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"

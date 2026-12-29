@@ -65,7 +65,7 @@ impl Permitted {
     pub fn new(dependency: Dependency, selected: &BTreeSet<AddOn>) -> Result<Self, Error> {
         match packages::add_on(dependency) {
             Some(add_on) if !selected.contains(&add_on) => {
-                Err(Error::NotSelected(packages::name(dependency)))
+                Err(Error::NotSelected(dependency.to_string()))
             }
             _ => Ok(Self(dependency)),
         }
@@ -123,7 +123,7 @@ impl Dependencies {
             }
             System::Linux { root } => {
                 let package = packages::arch(dependency)
-                    .ok_or_else(|| Error::NotNecessary(packages::name(dependency)))?;
+                    .ok_or_else(|| Error::NotNecessary(dependency.to_string()))?;
                 let Some(program) = pacman::find(root)? else {
                     return Ok(Methods::default());
                 };
@@ -194,14 +194,14 @@ impl Dependencies {
                 pacman::find(root)?.ok_or_else(unknown)?;
                 return Err(match packages::arch(dependency) {
                     Some(package) => Error::StartedByUser(pacman::command(&package)),
-                    None => Error::NotNecessary(packages::name(dependency)),
+                    None => Error::NotNecessary(dependency.to_string()),
                 });
             }
             _ => return Err(unknown()),
         }
         self.computer
             .find(dependency)?
-            .ok_or_else(|| Error::NotFound(packages::name(dependency)))
+            .ok_or_else(|| Error::NotFound(dependency.to_string()))
     }
 }
 

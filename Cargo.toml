@@ -21,6 +21,7 @@ license-exception = "LICENSE-EXCEPTION.md"
 # We examined their licenses and known defects before the first crate used them.
 [workspace.dependencies]
 gsm-core = { path = "crates/gsm-core" }
+gsm-deps = { path = "crates/gsm-deps" }
 gsm-games = { path = "crates/gsm-games" }
 gsm-net = { path = "crates/gsm-net" }
 gsm-os = { path = "crates/gsm-os" }
