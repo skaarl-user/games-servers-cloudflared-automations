@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Does the isolation tests on Windows with real programs: Java 25, and the servers of Minecraft and Terraria (ADR 0011).
+Does the isolation tests on Windows with real programs: Java, and the servers of Minecraft and Terraria (ADR 0011).
 
 .DESCRIPTION
 The script installs programs for all users, adds a user, and changes the clipboard.
@@ -54,6 +54,11 @@ function Invoke-Test {
   # The kit for the Sandbox contains the unit tests. On GitHub, cargo starts them.
   Get-ChildItem "$directory\gsm-*-tests.exe" | ForEach-Object { Invoke-Program $_.Name }
   Invoke-Program gsm-isolation-test.exe $options
+  # An old version of Minecraft, with Java 8 and with the correction for Log4Shell.
+  if (Test-Path "$directory\minecraft-old\server.jar") {
+    Invoke-Program gsm-isolation-test.exe '--java', "$directory\java8", `
+      '--minecraft', "$directory\minecraft-old", '--minecraft-version', '1.16.5'
+  }
 }
 
 if ($Results) {
@@ -81,6 +86,10 @@ $java = @{
   Uri = 'https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_windows_hotspot_25.0.5.1_2.msi'
   Hash = '26599896b3fba3e3017c2e823a3fbb286a8a7b8a76f7dd05069e1a731f514513'
 }
+$java8 = @{
+  Uri = 'https://github.com/adoptium/temurin8-binaries/releases/download/jdk8u514-b01/OpenJDK8U-jdk_x64_windows_hotspot_8u514b01.msi'
+  Hash = '6ac94e5559cda472e867800a18d56afbfb24d9f1220bed1d16bafe1849fa25ca'
+}
 $xna = @{
   Uri = 'https://download.microsoft.com/download/5/3/A/53A804C8-EC78-43CD-A0F0-2FB4D45603D3/xnafx40_redist.msi'
   Hash = '2b03c130c4bb5f106b9619bea8150201f7e982709cfe9a0cc8bde75ff0a83b27'
@@ -90,6 +99,11 @@ $minecraft = @{
   Uri = 'https://piston-data.mojang.com/v1/objects/20079a472e74225dc17f924ae69eb7710b372f58/server.jar'
   Hash = 'ca9ff6a1b27e603d4abb3660eb00884019675471f8cfe99a4f4659d2c79ffa96'
 }
+$minecraftOld = @{
+  Uri = 'https://piston-data.mojang.com/v1/objects/1b557e7b033b583cd9f66746b7a9ab1ec1673ced/server.jar'
+  Hash = '58f329c7d2696526f948470aa6fd0b45545039b64cb75015e64c12194b373da6'
+  Name = 'minecraft-1.16.5.jar'
+}
 $terraria = @{
   Uri = 'https://terraria.org/api/download/pc-dedicated-server/terraria-server-1462.zip'
   Hash = '51a1f96c9f2c781cfaa28bd2467d4d11427fad3da90c3e6d21984ba6278deb80'
@@ -97,11 +111,10 @@ $terraria = @{
 
 # Gets a file and verifies it. The result is its path.
 # The Sandbox can be without internet access. Thus, the user can download the files before.
-function Get-VerifiedFile([string] $Uri, [string] $Hash) {
-  $name = Split-Path -Leaf $Uri
-  $file = Join-Path $directory $name
-  if (Test-Path "$Programs\$name") {
-    Copy-Item "$Programs\$name" $file
+function Get-VerifiedFile([string] $Uri, [string] $Hash, [string] $Name = (Split-Path -Leaf $Uri)) {
+  $file = Join-Path $directory $Name
+  if (Test-Path "$Programs\$Name") {
+    Copy-Item "$Programs\$Name" $file
   } else {
     Write-Host "Download $Uri"
     curl.exe --fail --silent --show-error --location --proto '=https' --output $file $Uri
@@ -138,6 +151,11 @@ function Install-All {
       New-Item -ItemType Directory -Force "$directory\minecraft" | Out-Null
       Move-Item (Get-VerifiedFile @minecraft) "$directory\minecraft\server.jar"
     }
+    $steps += {
+      Install-Package (Get-VerifiedFile @java8) "INSTALLDIR=`"$directory\java8`""
+      New-Item -ItemType Directory -Force "$directory\minecraft-old" | Out-Null
+      Move-Item (Get-VerifiedFile @minecraftOld) "$directory\minecraft-old\server.jar"
+    }
   }
   foreach ($step in $steps) {
     try { & $step } catch {
@@ -163,7 +181,7 @@ function Invoke-TestAsUser {
   $credential = New-Object System.Management.Automation.PSCredential "$env:COMPUTERNAME\$user", $password
   $process = Start-Process powershell.exe -PassThru -Credential $credential -LoadUserProfile `
     -WorkingDirectory $directory -ArgumentList $arguments
-  $end = (Get-Date).AddMinutes(15)
+  $end = (Get-Date).AddMinutes(20)
   while ((Get-Date) -lt $end -and (Get-Process -Id $process.Id -ErrorAction SilentlyContinue)) { Start-Sleep 1 }
   if (Test-Path "$output\results.txt") { Get-Content "$output\results.txt" | Write-Host }
   if (-not (Test-Path "$output\code.txt")) { throw 'The tests of the new user have no end.' }
