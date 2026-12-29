@@ -15,6 +15,7 @@ The script uses Windows PowerShell 5.1, because Windows Sandbox does not contain
 [CmdletBinding()]
 param(
   # The directory that contains gsm-launcher.exe and gsm-isolation-test.exe.
+  # It can also contain the unit tests (gsm-os-tests.exe) and the downloaded files of the other programs.
   [string] $Programs,
   # The script starts itself with this option as the new user. It then writes the results into this directory.
   [string] $Results
@@ -30,17 +31,25 @@ $user = 'gsm-isolation-test'
 # Windows permits all apps to read `Program Files`. A game server in the isolation needs this right.
 $directory = "$env:ProgramFiles\gsm-isolation-test"
 
+$failed = $false
+# Starts a test program. A failure also stays if Windows does not start the program.
+function Invoke-Program([string] $Name, [string[]] $Options = @()) {
+  # The test programs write some messages to the error output. They must not stop this script.
+  $ErrorActionPreference = 'Continue'
+  $global:LASTEXITCODE = 1
+  & "$directory\$Name" $Options
+  if ($LASTEXITCODE -ne 0) { $script:failed = $true }
+}
+
 function Invoke-Test {
   # S-1-16-8192 is a usual program, and S-1-16-12288 is a program with administrator rights.
   Write-Host "User: $(whoami.exe) $((whoami.exe /groups /fo csv) -match 'S-1-16-')"
   $options = @()
   if (Test-Path "$directory\java\bin\javac.exe") { $options += '--java', "$directory\java" }
   if (Test-Path "$directory\terraria\1462\Windows") { $options += '--terraria', "$directory\terraria\1462\Windows" }
-  # The test program writes some messages to the error output. They must not stop this script.
-  $ErrorActionPreference = 'Continue'
-  # If Windows does not start the test program, this failure stays.
-  $global:LASTEXITCODE = 1
-  & "$directory\gsm-isolation-test.exe" $options
+  # The kit for the Sandbox contains the unit tests. On GitHub, cargo starts them.
+  if (Test-Path "$directory\gsm-os-tests.exe") { Invoke-Program gsm-os-tests.exe }
+  Invoke-Program gsm-isolation-test.exe $options
 }
 
 if ($Results) {
@@ -50,8 +59,9 @@ if ($Results) {
   $env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
   $env:TEMP = $env:TMP = "$env:LOCALAPPDATA\Temp"
   New-Item -ItemType Directory -Force $env:TEMP | Out-Null
-  Invoke-Test *>&1 | Tee-Object "$Results\results.txt"
-  Set-Content "$Results\code.txt" $LASTEXITCODE
+  # This process also has the output of the first one. Thus, only the file gets the results.
+  Invoke-Test *> "$Results\results.txt"
+  Set-Content "$Results\code.txt" ([int] $failed)
   exit
 }
 
@@ -75,12 +85,18 @@ $terraria = @{
   Hash = '51a1f96c9f2c781cfaa28bd2467d4d11427fad3da90c3e6d21984ba6278deb80'
 }
 
-# Downloads a file and verifies it. The result is its path.
+# Gets a file and verifies it. The result is its path.
+# The Sandbox can be without internet access. Thus, the user can download the files before.
 function Get-VerifiedFile([string] $Uri, [string] $Hash) {
-  $file = Join-Path $directory (Split-Path -Leaf $Uri)
-  Write-Host "Download $Uri"
-  curl.exe --fail --silent --show-error --location --proto '=https' --output $file $Uri
-  if ($LASTEXITCODE -ne 0) { throw "The download is not complete: $Uri" }
+  $name = Split-Path -Leaf $Uri
+  $file = Join-Path $directory $name
+  if (Test-Path "$Programs\$name") {
+    Copy-Item "$Programs\$name" $file
+  } else {
+    Write-Host "Download $Uri"
+    curl.exe --fail --silent --show-error --location --proto '=https' --output $file $Uri
+    if ($LASTEXITCODE -ne 0) { throw "The download is not complete: $Uri" }
+  }
   $actual = (Get-FileHash -Algorithm SHA256 $file).Hash
   if ($actual -ne $Hash) { throw "The checksum of $file is not correct: $actual" }
   $file
@@ -97,6 +113,7 @@ $complete = $true
 function Install-All {
   New-Item -ItemType Directory -Force $directory | Out-Null
   Copy-Item "$Programs\gsm-launcher.exe", "$Programs\gsm-isolation-test.exe", $PSCommandPath $directory
+  if (Test-Path "$Programs\gsm-os-tests.exe") { Copy-Item "$Programs\gsm-os-tests.exe" $directory }
   $steps = @(
     { Install-Package (Get-VerifiedFile @java) "INSTALLDIR=`"$directory\java`"" }
     { Install-Package (Get-VerifiedFile @xna) }
@@ -110,7 +127,7 @@ function Install-All {
   }
 }
 
-# Makes a user without administrator rights, and does the tests as this user. The result is the exit code.
+# Makes a user without administrator rights, and does the tests as this user. The result is 0 without a failure.
 function Invoke-TestAsUser {
   $password = ConvertTo-SecureString "Aa1!$([guid]::NewGuid())" -AsPlainText -Force
   New-LocalUser $user -Password $password | Out-Null
@@ -138,15 +155,14 @@ Install-All
 
 Write-Host '', '==== With administrator rights ===='
 Invoke-Test
-$code = $LASTEXITCODE
 Write-Host '', '==== Without administrator rights ===='
 $codeOfUser = Invoke-TestAsUser
 if (-not $complete) {
   Write-Host 'FAIL  A program for the tests is missing. See the messages at the start.'
   exit 1
 }
-if ($code -ne 0 -or $codeOfUser -ne 0) {
-  Write-Host "FAIL  The exit codes are $code (with administrator rights) and $codeOfUser (without)."
+if ($failed -or $codeOfUser -ne 0) {
+  Write-Host "FAIL  A test failed with administrator rights: $failed, and without them: $($codeOfUser -ne 0)."
   exit 1
 }
 exit 0
