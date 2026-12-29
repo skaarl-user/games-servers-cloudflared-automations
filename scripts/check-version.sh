@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # The version check. It stops the workflow if a build with this version must not exist.
+# It also stops the workflow if GitHub would refuse its draft release.
 # The rules are in CLAUDE.md, section "Versions".
 #
 # Usage: scripts/check-version.sh BRANCH
 #
-# It needs `cargo`, `jq`, and `gh`. `gh` needs GH_TOKEN and GITHUB_REPOSITORY.
+# It needs `cargo`, `git`, `jq`, and `gh`. `gh` needs GH_TOKEN and GITHUB_REPOSITORY.
 # GitHub shows draft releases only to a token that can write the contents.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -63,5 +64,12 @@ while IFS= read -r name; do
     stop "$version is not higher than $name. Increase MAJOR, MINOR, or PATCH in Cargo.toml"
   fi
 done <<<"$tags"$'\n'"$releases"
+
+# GitHub refuses a draft release if its commit has other workflow files than the default branch, `main`.
+# Only a token with the permission "Workflows" can make such a release, and GITHUB_TOKEN cannot get it.
+# Without this check, the workflow would fail only after the build and all tests.
+expected=$(gh api "repos/$GITHUB_REPOSITORY/contents/.github?ref=main" --jq '.[] | select(.name == "workflows") | .sha')
+[[ $(git rev-parse HEAD:.github/workflows) == "$expected" ]] ||
+  stop "the workflow files are not the same as on main. Merge develop into main before the build"
 
 printf '%s\n' "$version"
