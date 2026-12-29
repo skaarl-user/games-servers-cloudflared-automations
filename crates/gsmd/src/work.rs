@@ -152,8 +152,11 @@ impl Work {
                 let path = path.display().to_string();
                 move |error: io::Error| format!("the software cannot delete `{path}`: {error}")
             };
-            if let Ok(directory) = ServerDirectory::open(&directory) {
-                self.require_no_process(&directory)?;
+            match ServerDirectory::open(&directory) {
+                Ok(directory) => self.require_no_process(&directory)?,
+                // The software did not install the server, or an earlier removal was not complete.
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => return Err(failed(&directory)(error)),
             }
             let backups = self.directories.backups(&self.name);
             let kept = backups.with_file_name(format!(
