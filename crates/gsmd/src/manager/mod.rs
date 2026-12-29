@@ -363,6 +363,7 @@ fn is_permitted_during_stop(command: &Command) -> bool {
         command,
         Command::ShowDaemon
             | Command::StopDaemon
+            | Command::ListServers
             | Command::StopServer { .. }
             | Command::StopServerByForce { .. }
             | Command::SendToConsole { .. }
