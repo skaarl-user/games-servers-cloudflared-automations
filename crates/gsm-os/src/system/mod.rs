@@ -5,6 +5,7 @@
 //! - The tests are in this module, and in the program `gsm-isolation-test` for the parts that need the isolation.
 
 pub(crate) mod desktop;
+mod drive;
 mod identity;
 mod job;
 mod program;
@@ -24,6 +25,7 @@ use windows_sys::{
 };
 
 pub(crate) use desktop::Desktop;
+pub(crate) use drive::VirtualDrive;
 pub(crate) use identity::{Sid, remove_container};
 pub(crate) use job::Job;
 pub(crate) use program::{Isolated, Process, Program};

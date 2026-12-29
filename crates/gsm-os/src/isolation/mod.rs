@@ -67,6 +67,11 @@ pub struct Launch {
     ///
     /// [`create_server_directory`] made it.
     pub directory: PathBuf,
+    /// Shows `directory` to the game server as the root of a virtual drive on Windows, for example `R:\`.
+    ///
+    /// A Java game server needs it. Java reads the names of all parent directories, and Windows refuses this.
+    /// On Linux, each game server sees `directory` at a different path. Thus, this value has no effect there.
+    pub virtual_drive: bool,
     /// The program. A relative path is in `directory`. An absolute path is an installed program, such as Java.
     pub program: PathBuf,
     /// The arguments of the program.
@@ -205,8 +210,8 @@ pub async fn start(software: &Software, launch: &Launch) -> Result<GameServer, S
     let plan = Plan {
         check: targets,
         relay: isolation.relay_name(),
-        directory: platform::Isolation::server_directory(launch),
-        program: platform::Isolation::program(launch)?,
+        directory: isolation.server_directory(),
+        program: program(launch, &isolation.server_directory())?,
         arguments: launch.arguments.clone(),
         readable: launch.readable.clone(),
         port: launch.port,
@@ -305,6 +310,15 @@ async fn confirmed(output: PipeReader) -> Result<BufReader<PipeReader>, StartErr
     }
 }
 
+/// The path of the program for the launcher. `directory` is the server directory as the launcher sees it.
+fn program(launch: &Launch, directory: &Path) -> Result<PathBuf, StartError> {
+    if launch.program.is_absolute() {
+        installed_program(&launch.program)
+    } else {
+        Ok(directory.join(&launch.program))
+    }
+}
+
 /// The path of a program that is installed on this computer, without links.
 fn installed_program(path: &Path) -> Result<PathBuf, StartError> {
     #[cfg(target_os = "linux")]
@@ -327,6 +341,7 @@ mod tests {
         Launch {
             name: ServerName::try_from("a".to_owned()).unwrap(),
             directory,
+            virtual_drive: false,
             program: "server".into(),
             arguments: vec!["-port".to_owned(), "7777".to_owned()],
             readable: Vec::new(),

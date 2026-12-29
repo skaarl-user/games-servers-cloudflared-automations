@@ -12,11 +12,11 @@ use std::{
 use gsm_core::{config::ServerName, game::Outgoing};
 use tokio::task::JoinHandle;
 
-use super::{Launch, MemoryLimit, Software, StartError, failed, installed_program};
+use super::{Launch, MemoryLimit, Software, StartError, failed};
 use crate::{
     formats,
     relay::Relay,
-    system::{self, Desktop, Isolated, Job, Program, Sid, rights},
+    system::{self, Desktop, Isolated, Job, Program, Sid, VirtualDrive, rights},
     unique,
 };
 
@@ -64,6 +64,9 @@ pub(super) struct Isolation {
     identity: Sid,
     relay: Relay,
     relay_name: PathBuf,
+    /// The path that the game server uses for its directory.
+    directory: PathBuf,
+    drive: Option<VirtualDrive>,
 }
 
 impl Isolation {
@@ -95,11 +98,22 @@ impl Isolation {
             )));
         }
         let relay_name = PathBuf::from(format!(r"\\.\pipe\gsm-relay-{}", unique::name()));
+        let relay = Relay::new(&relay_name, Some(&identity))
+            .map_err(failed("make the relay of the game server"))?;
+        // If the start fails later, the letter can stay. The next start of this game server then uses it again.
+        let drive = launch
+            .virtual_drive
+            .then(|| VirtualDrive::new(&launch.directory))
+            .transpose()
+            .map_err(failed("make the virtual drive of the game server"))?;
         Ok(Self {
-            relay: Relay::new(&relay_name, Some(&identity))
-                .map_err(failed("make the relay of the game server"))?,
+            relay,
             relay_name,
             identity,
+            directory: drive
+                .as_ref()
+                .map_or_else(|| launch.directory.clone(), VirtualDrive::root),
+            drive,
         })
     }
 
@@ -107,16 +121,8 @@ impl Isolation {
         self.relay_name.clone()
     }
 
-    pub(super) fn server_directory(launch: &Launch) -> PathBuf {
-        launch.directory.clone()
-    }
-
-    pub(super) fn program(launch: &Launch) -> Result<PathBuf, StartError> {
-        if launch.program.is_absolute() {
-            installed_program(&launch.program)
-        } else {
-            Ok(launch.directory.join(&launch.program))
-        }
+    pub(super) fn server_directory(&self) -> PathBuf {
+        self.directory.clone()
     }
 
     #[expect(clippy::unused_self, reason = "the same function on Linux needs it")]
@@ -142,7 +148,7 @@ impl Isolation {
         let process = Program {
             path: &software.launcher,
             arguments: &[],
-            directory: &launch.directory,
+            directory: &self.directory,
             input: input.into(),
             output: output.into(),
             isolation: Some(Isolated {
@@ -150,7 +156,7 @@ impl Isolation {
                 internet: launch.outgoing == Outgoing::Https,
                 job: &job,
                 desktop: &desktop,
-                environment: &environment(&launch.directory, |name| std::env::var(name).ok()),
+                environment: &environment(&self.directory, |name| std::env::var(name).ok()),
             }),
         }
         .start()
@@ -159,6 +165,7 @@ impl Isolation {
             inner: Arc::new(Running {
                 process,
                 job,
+                drive: self.drive.clone(),
                 _desktop: desktop,
             }),
             end: None,
@@ -192,6 +199,7 @@ fn environment(
 struct Running {
     process: system::Process,
     job: Job,
+    drive: Option<VirtualDrive>,
     /// The game server connects to its desktop only when it loads the library for windows.
     _desktop: Desktop,
 }
@@ -225,6 +233,9 @@ impl Process {
                 let code = inner.process.wait()?;
                 // The launcher ended. It is possible that the game server ignored the stop command.
                 inner.job.stop()?;
+                if let Some(drive) = &inner.drive {
+                    drive.remove()?;
+                }
                 Ok(code)
             })
         });

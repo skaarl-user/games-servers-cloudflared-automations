@@ -142,6 +142,7 @@ fn launch(computer: &Computer, name: &str, mode: Mode) -> Result<Launch, String>
     Ok(Launch {
         name: server_name(name).map_err(text)?,
         directory: prepare(computer, name)?,
+        virtual_drive: false,
         program: program_name().into(),
         arguments: arguments(computer, port, mode)?,
         readable: Vec::new(),
@@ -215,6 +216,8 @@ async fn in_isolation(
 ) -> Result<(), String> {
     let launch = Launch {
         outgoing,
+        // Minecraft is the game with outgoing connections, and it needs a virtual drive.
+        virtual_drive: outgoing == Outgoing::Https,
         ..launch(computer, "attack", Mode::AttackAndServe)?
     };
     let mut server = start(computer, &launch).await?;

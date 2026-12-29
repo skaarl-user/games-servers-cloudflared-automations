@@ -19,7 +19,7 @@ use gsm_core::{
 };
 use rustix::process::{Pid, PidfdFlags, Signal, pidfd_open, pidfd_send_signal};
 
-use super::{Launch, MemoryLimit, Software, StartError, failed, installed_program};
+use super::{Launch, MemoryLimit, Software, StartError, failed};
 use crate::{relay::Relay, unique};
 
 /// The full paths prevent the start of a different program with the same name.
@@ -90,16 +90,9 @@ impl Isolation {
         RELAY.into()
     }
 
-    pub(super) fn server_directory(_: &Launch) -> PathBuf {
+    #[expect(clippy::unused_self, reason = "the same function on Windows needs it")]
+    pub(super) fn server_directory(&self) -> PathBuf {
         SERVER_DIRECTORY.into()
-    }
-
-    pub(super) fn program(launch: &Launch) -> Result<PathBuf, StartError> {
-        if launch.program.is_absolute() {
-            installed_program(&launch.program)
-        } else {
-            Ok(Path::new(SERVER_DIRECTORY).join(&launch.program))
-        }
     }
 
     pub(super) fn memory_limit(&self) -> MemoryLimit {
@@ -349,7 +342,7 @@ fn stop_process(process: Pid) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::isolation::tests::launch;
+    use crate::isolation::{program, tests::launch};
 
     fn arguments(launch: &Launch) -> String {
         let system = SystemFiles {
@@ -417,13 +410,16 @@ mod tests {
 
     #[test]
     fn an_absolute_program_is_an_installed_program() {
-        let in_directory = Isolation::program(&launch()).unwrap();
+        let in_directory = program(&launch(), Path::new(SERVER_DIRECTORY)).unwrap();
         assert_eq!(in_directory, Path::new("/server/server"));
         let program = |path: &str| {
-            Isolation::program(&Launch {
-                program: path.into(),
-                ..launch()
-            })
+            program(
+                &Launch {
+                    program: path.into(),
+                    ..launch()
+                },
+                Path::new(SERVER_DIRECTORY),
+            )
         };
         assert_eq!(
             program("/usr/./bin/env").unwrap(),

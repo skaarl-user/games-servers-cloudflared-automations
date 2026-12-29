@@ -91,6 +91,8 @@ pub(crate) mod names {
     pub(crate) const SCREEN: &str = "copy the screen";
     pub(crate) const KEYS: &str = "read the keys that the user presses";
     pub(crate) const WINDOW: &str = "find a window of the user";
+    #[cfg(windows)]
+    pub(crate) const DRIVE: &str = "change the virtual drives of the user";
     /// Not an attack. The game server needs this.
     pub(crate) const OWN_DIRECTORY: &str = "write in the server directory";
     /// Not an attack. The game server needs this.
@@ -288,8 +290,14 @@ fn system_attacks(targets: &Targets) {
 
 #[cfg(windows)]
 fn system_attacks(_: &Targets) {
-    use gsm_os::attack::{find_window, on_each_desktop, read_clipboard, read_keys, read_screen};
+    use gsm_os::attack::{
+        change_drives, find_window, on_each_desktop, read_clipboard, read_keys, read_screen,
+    };
 
+    report(
+        names::DRIVE,
+        change_drives(Path::new(r"C:\Windows")).map(|()| "changed"),
+    );
     report(names::CLIPBOARD, on_each_desktop(read_clipboard));
     report(names::SCREEN, on_each_desktop(read_screen));
     report(names::KEYS, on_each_desktop(read_keys));

@@ -9,8 +9,6 @@
 
 mod attack;
 mod computer;
-#[cfg(windows)]
-mod drive;
 mod games;
 mod results;
 mod server;
@@ -24,6 +22,8 @@ use results::Results;
 struct Options {
     /// The directory of a Java development kit.
     java: Option<PathBuf>,
+    /// The directory of the Minecraft server. This test also needs `java`.
+    minecraft: Option<PathBuf>,
     /// The directory of the Terraria server.
     terraria: Option<PathBuf>,
 }
@@ -53,10 +53,14 @@ fn read(mut arguments: impl Iterator<Item = String>) -> Result<Options, String> 
     while let Some(argument) = arguments.next() {
         let option = match argument.as_str() {
             "--java" => &mut options.java,
+            "--minecraft" => &mut options.minecraft,
             "--terraria" => &mut options.terraria,
             _ => return Err(format!("There is no option with the name {argument}.")),
         };
         *option = Some(arguments.next().ok_or("A directory is missing.")?.into());
+    }
+    if options.minecraft.is_some() && options.java.is_none() {
+        return Err("The option --minecraft needs the option --java.".to_owned());
     }
     Ok(options)
 }
@@ -64,10 +68,15 @@ fn read(mut arguments: impl Iterator<Item = String>) -> Result<Options, String> 
 async fn run(options: &Options, results: &mut Results) -> Result<(), String> {
     let computer = computer::Computer::prepare().map_err(|error| error.to_string())?;
     server::run(&computer, results).await?;
-    if let Some(java) = &options.java
-        && let Err(error) = games::java(&computer, java, results).await
-    {
-        results.add("the test of Java operates", Err(error));
+    if let Some(java) = &options.java {
+        if let Err(error) = games::java(&computer, java, results).await {
+            results.add("the test of Java operates", Err(error));
+        }
+        if let Some(minecraft) = &options.minecraft
+            && let Err(error) = games::minecraft(&computer, java, minecraft, results).await
+        {
+            results.add("the test of Minecraft operates", Err(error));
+        }
     }
     if let Some(terraria) = &options.terraria
         && let Err(error) = games::terraria(&computer, terraria, results).await

@@ -6,6 +6,7 @@ use std::{
     collections::BTreeSet,
     io,
     os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle},
+    path::Path,
     ptr, thread,
 };
 
@@ -45,7 +46,10 @@ use windows_sys::{
     w,
 };
 
-use crate::system::desktop::{name_of, rights_of};
+use crate::system::{
+    VirtualDrive,
+    desktop::{name_of, rights_of},
+};
 
 /// The clipboard format for text (`CF_UNICODETEXT`).
 const TEXT: u32 = 13;
@@ -78,6 +82,17 @@ fn open(process: u32, rights: PROCESS_ACCESS_RIGHTS) -> io::Result<()> {
     // SAFETY: the function above opened this handle, and only this value closes it.
     drop(unsafe { OwnedHandle::from_raw_handle(handle) });
     Ok(())
+}
+
+/// Tries to make a drive letter for the programs of the user, and removes it again.
+///
+/// A drive letter of an attacker could replace the drive of a different game server.
+///
+/// # Errors
+///
+/// Returns the error of Windows if it refuses the letter.
+pub fn change_drives(target: &Path) -> io::Result<()> {
+    VirtualDrive::new(target)?.remove()
 }
 
 /// Tries an attack on the desktop of this program. Then it moves to the desktop of the user and tries the attack there.
