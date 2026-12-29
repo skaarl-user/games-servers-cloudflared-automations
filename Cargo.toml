@@ -21,6 +21,8 @@ license-exception = "LICENSE-EXCEPTION.md"
 # We examined their licenses and known defects before the first crate used them.
 [workspace.dependencies]
 gsm-core = { path = "crates/gsm-core" }
+gsm-games = { path = "crates/gsm-games" }
+gsm-net = { path = "crates/gsm-net" }
 gsm-os = { path = "crates/gsm-os" }
 
 async-trait = "0.1.95"
@@ -48,7 +50,8 @@ toml = "1.2.3"
 tough = { version = "0.24.1", default-features = false }
 url = "2.5.9"
 windows-sys = "0.61.2"
-zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
+# Without `zopfli`: a second, slower method to make a file smaller.
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [workspace.lints.rust]
 missing_debug_implementations = "warn"
