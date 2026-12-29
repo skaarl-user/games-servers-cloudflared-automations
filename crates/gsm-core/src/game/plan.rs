@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, error::Error, fmt};
 
 use super::{
     ConsoleEncoding, GameDefinition, Outgoing, Placeholder, Platform, Program, RelativePath,
-    Runtime, ServerFile, properties::is_plain_value,
+    Runtime, ServerFile, Version, properties::is_plain_value,
 };
 use crate::{config::MemoryMib, text::Secret};
 
@@ -11,6 +11,8 @@ use crate::{config::MemoryMib, text::Secret};
 pub struct StartInput<'a> {
     /// The operating system of this computer.
     pub platform: Platform,
+    /// The version of the installed server files. Do not read it from the directory of the server.
+    pub version: &'a Version,
     /// The memory setting of the server.
     pub memory: MemoryMib,
     /// The port in the isolation for each port of the definition.
@@ -110,23 +112,40 @@ impl GameDefinition {
         {
             return Err(StartError::AgreementNotAccepted(agreement.url.clone()));
         }
-        let args = start
-            .args
-            .iter()
+        let rules = || self.rules(input.version);
+        // Java ignores its own options after the name of the program. Thus, the arguments of the rules are first.
+        let args = rules()
+            .flat_map(|rule| &rule.args)
+            .chain(&start.args)
             .map(|template| template.render(|placeholder| input.value(placeholder)))
             .collect::<Result<_, _>>()?;
-        let files = self
-            .files
-            .iter()
-            .map(|(path, file)| Ok((path.clone(), input.contents(path, file)?)))
+        let mut files = self.files.clone();
+        for (path, file) in rules().flat_map(|rule| rule.files.clone()) {
+            match (files.get_mut(&path), file) {
+                (
+                    Some(ServerFile::Properties { values: old }),
+                    ServerFile::Properties { values: new },
+                ) => old.extend(new),
+                (_, file) => {
+                    files.insert(path, file);
+                }
+            }
+        }
+        let files = files
+            .into_iter()
+            .map(|(path, file)| {
+                let contents = input.contents(&path, &file)?;
+                Ok((path, contents))
+            })
             .collect::<Result<_, _>>()?;
+        let outgoing = rules().filter_map(|rule| rule.outgoing).last();
         Ok(StartPlan {
             runtime: start.runtime,
             program: start.program.clone(),
             args,
             console_encoding: start.console_encoding,
             files,
-            outgoing: self.outgoing,
+            outgoing: outgoing.unwrap_or(self.outgoing),
         })
     }
 }
@@ -151,7 +170,10 @@ impl StartInput<'_> {
     }
 
     fn contents(&self, path: &RelativePath, file: &ServerFile) -> Result<Secret, StartError> {
-        let ServerFile::Properties { values } = file;
+        let values = match file {
+            ServerFile::Properties { values } => values,
+            ServerFile::Text { text } => return Ok(Secret::new(text.clone())),
+        };
         let lines = values
             .iter()
             .map(|(name, template)| {

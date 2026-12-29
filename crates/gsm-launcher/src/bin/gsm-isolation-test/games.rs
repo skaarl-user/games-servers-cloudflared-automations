@@ -14,7 +14,7 @@ use gsm_core::{
     config::MemoryMib,
     game::{
         ConsoleEncoding, GameDefinition, Outgoing, Platform, Program, RelativePath, Source,
-        StartInput,
+        StartInput, Version,
     },
     text::Secret,
 };
@@ -153,6 +153,17 @@ struct Game {
     answer: &'static str,
     /// The file that the server writes when it saves the world. The path is in the server directory.
     world: &'static str,
+    /// A command for the console before the stop.
+    last_command: Option<&'static str>,
+}
+
+/// `Log4Shell`: an old Log4j library replaces this text in its log. An attacker could then start a program.
+const LOOKUP: &str = "say lookup:${sys:os.name}";
+
+/// Tells if the library replaced the text of [`LOOKUP`].
+fn shows_lookup(log: &str) -> bool {
+    log.lines()
+        .any(|line| line.contains("lookup:") && !line.contains("lookup:${"))
 }
 
 /// Tests the real Minecraft server.
@@ -162,14 +173,22 @@ pub(crate) async fn minecraft(
     computer: &Computer,
     java: &Path,
     files: &Path,
+    version: &Version,
     results: &mut Results,
 ) -> Result<(), String> {
-    let mut game = Game {
+    let (greeting, answer): (&[u8], _) = if *version < Version::from([1, 7]) {
+        // The request of an old game for the status. The answer contains `Minecraft` in UTF-16.
+        (b"\xfe\x01", "\0M\0i\0n\0e\0c\0r\0a\0f\0t")
+    } else {
         // A handshake for the name `localhost`, and a request for the status of the server.
-        greeting: b"\x0f\0\0\x09localhost\x63\xdd\x01\x01\0",
-        answer: "\"version\"",
+        (b"\x0f\0\0\x09localhost\x63\xdd\x01\x01\0", "\"version\"")
+    };
+    let mut game = Game {
+        greeting,
+        answer,
         world: "world/level.dat",
-        ..Game::prepare(computer, "minecraft-java", files)?
+        last_command: Some(LOOKUP),
+        ..Game::prepare(computer, "minecraft-java", files, version)?
     };
     game.launch.program = java_program(java, "java");
     game.launch.readable = vec![java.to_owned()];
@@ -192,7 +211,8 @@ pub(crate) async fn terraria(
         // Each version answers with a short message. The second byte of its length is zero.
         answer: "\0",
         world: "worlds/world.wld",
-        ..Game::prepare(computer, "terraria", files)?
+        // The definition of Terraria is the same for all versions.
+        ..Game::prepare(computer, "terraria", files, &"1".parse().map_err(text)?)?
     };
     game.test(computer, results).await;
     Ok(())
@@ -200,7 +220,12 @@ pub(crate) async fn terraria(
 
 impl Game {
     /// Copies the server files, and prepares the start with the definition of the game.
-    fn prepare(computer: &Computer, id: &str, files: &Path) -> Result<Self, String> {
+    fn prepare(
+        computer: &Computer,
+        id: &str,
+        files: &Path,
+        version: &Version,
+    ) -> Result<Self, String> {
         let definition = gsm_games::definitions()
             .map_err(text)?
             .into_iter()
@@ -235,6 +260,7 @@ impl Game {
         let plan = definition
             .plan_start(&StartInput {
                 platform: PLATFORM,
+                version,
                 memory: MemoryMib::try_from(1024)?,
                 ports: &ports.collect(),
                 password: Some(&Secret::new("isolation-test".to_owned())),
@@ -270,6 +296,7 @@ impl Game {
             greeting: b"",
             answer: "",
             world: "",
+            last_command: None,
         })
     }
 
@@ -342,7 +369,9 @@ impl Game {
                 "the players can see the name of this computer",
             )?;
             let time = std::time::SystemTime::now();
-            let command = format!("{}\n", self.launch.stop.command.as_str());
+            let stop = self.launch.stop.command.as_str();
+            let commands: Vec<_> = self.last_command.into_iter().chain([stop, ""]).collect();
+            let command = commands.join("\n");
             server.console.write_all(command.as_bytes()).map_err(text)?;
             let code = timeout(self.launch.stop.time_limit, server.process.wait())
                 .await
@@ -358,6 +387,10 @@ impl Game {
             let _ = server.process.stop_by_force();
         }
         let log = log.await.map_err(text)?;
+        let result = result.and(expect(
+            !shows_lookup(&log),
+            "the log library has the defect Log4Shell",
+        ));
         let lines: Vec<_> = log.lines().collect();
         if result.is_err() {
             println!("The last lines of the server:");

@@ -11,8 +11,8 @@ use gsm_core::{
     addon::{AccessMethod, compare},
     config::{AddOn, MemoryMib},
     game::{
-        ConsoleEncoding, GameDefinition, Outgoing, Platform, Program, RelativePath, Runtime,
-        Source, StartError, StartInput, StartPlan,
+        AccessControl, ConsoleEncoding, GameDefinition, Outgoing, Platform, Program, RelativePath,
+        Runtime, Source, StartError, StartInput, StartPlan,
     },
     text::Secret,
 };
@@ -42,6 +42,7 @@ struct Values {
     ports: BTreeMap<String, u16>,
     password: Option<Secret>,
     agreement_accepted: bool,
+    version: &'static str,
 }
 
 impl Values {
@@ -50,12 +51,14 @@ impl Values {
             ports: [("game".to_owned(), 40001)].into(),
             password: Some(Secret::new("tr0ub4dor")),
             agreement_accepted: true,
+            version: "26.4.1",
         }
     }
 
     fn plan(&self, game: &GameDefinition, platform: Platform) -> Result<StartPlan, StartError> {
         game.plan_start(&StartInput {
             platform,
+            version: &self.version.parse().unwrap(),
             memory: MemoryMib::try_from(4096).unwrap(),
             ports: &self.ports,
             password: self.password.as_ref(),
@@ -70,7 +73,7 @@ fn describes_minecraft() {
     assert_eq!(
         game.source,
         Source::Mojang {
-            oldest_version: "1.18.2".parse().unwrap()
+            oldest_version: "1.2.5".parse().unwrap()
         }
     );
     assert_eq!(game.stop.console.as_str(), "stop");
@@ -79,7 +82,7 @@ fn describes_minecraft() {
         let plan = Values::new().plan(&game, platform).unwrap();
         assert_eq!(plan.runtime, Runtime::Java);
         assert_eq!(plan.program, Program::Java);
-        assert_eq!(plan.args, ["-Xmx4096M", "-jar", "server.jar", "--nogui"]);
+        assert_eq!(plan.args, ["-Xmx4096M", "-jar", "server.jar", "nogui"]);
         assert_eq!(plan.outgoing, Outgoing::Https);
         assert_eq!(plan.files[&path("eula.txt")].expose(), "eula=true\n");
         assert_eq!(
@@ -290,7 +293,7 @@ fn rejects_an_unknown_key_in_each_table() {
 }
 
 #[test]
-fn only_three_keys_are_optional() {
+fn only_four_keys_are_optional() {
     let definition: Table = MINECRAFT.parse().unwrap();
     let optional: Vec<_> = definition
         .keys()
@@ -300,7 +303,105 @@ fn only_three_keys_are_optional() {
             changed.try_into::<GameDefinition>().is_ok()
         })
         .collect();
-    assert_eq!(optional, ["agreement", "files", "outgoing"]);
+    assert_eq!(optional, ["agreement", "files", "outgoing", "versions"]);
+}
+
+/// The versions at the limits of the two rules, and one version in each group.
+#[test]
+fn some_minecraft_versions_have_different_rules() {
+    let game = parse(MINECRAFT);
+    let normal = Values::new().plan(&game, Platform::Linux).unwrap();
+    for (versions, unchecked, corrected) in [
+        (["1.2.5", "1.5.2", "1.6.4"], true, false),
+        (["1.7.2", "1.12.2", "1.18.1"], false, true),
+        (["1.18.2", "1.21.11", "26.4.1"], false, false),
+    ] {
+        for version in versions {
+            let values = Values {
+                version,
+                ..Values::new()
+            };
+            let plan = values.plan(&game, Platform::Linux).unwrap();
+            let settings = plan.files[&path("server.properties")].expose();
+            if unchecked {
+                assert_eq!(settings.lines().count(), 9, "{settings}");
+                assert!(settings.contains("online-mode=false\n"), "{version}");
+                assert!(settings.contains("white-list=true\n"), "{version}");
+                assert!(settings.contains("server-port=40001\n"), "{version}");
+            } else {
+                assert_eq!(
+                    plan.files[&path("server.properties")],
+                    normal.files[&path("server.properties")]
+                );
+            }
+            let (access, outgoing) = if unchecked {
+                (AccessControl::UncheckedAllowlist, Outgoing::None)
+            } else {
+                (AccessControl::Allowlist, Outgoing::Https)
+            };
+            assert_eq!(plan.outgoing, outgoing, "{version}");
+            assert_eq!(
+                game.access_of(&version.parse().unwrap()),
+                access,
+                "{version}"
+            );
+
+            let normal_args = ["-Xmx4096M", "-jar", "server.jar", "nogui"];
+            assert!(plan.args.ends_with(&normal_args.map(str::to_owned)));
+            assert_eq!(plan.args.len(), if corrected { 6 } else { 4 }, "{version}");
+            let log = plan.files.get(&path("manager-log4j2.xml"));
+            assert_eq!(log.is_some(), corrected, "{version}");
+            if let Some(log) = log {
+                assert_eq!(plan.args[0], "-Dlog4j.configurationFile=manager-log4j2.xml");
+                assert_eq!(log.expose().matches("%msg{nolookups}").count(), 2);
+                assert!(
+                    log.expose()
+                        .contains(r#"regex="(?s).*\$\{.*" onMatch="DENY""#)
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn rejects_an_incorrect_version_rule() {
+    let rule = "from = \"1.2.5\"\nto = \"1.6.4\"";
+    for (from, to, message) in [
+        (rule, "from = \"1.6.4\"\nto = \"1.2.5\"", "no version"),
+        (
+            "access = \"unchecked-allowlist\"",
+            "access = \"password\"",
+            "is not correct",
+        ),
+        (
+            "{ online-mode = \"false\" }",
+            "{ server-port = \"25565\" }",
+            "removes a value",
+        ),
+        (
+            "format = \"properties\"\nvalues = { online-mode = \"false\" }",
+            "format = \"text\"\ntext = \"\"",
+            "removes a value",
+        ),
+        (
+            "{ online-mode = \"false\" }",
+            "{ query-port = \"{ports.query}\" }",
+            "no port",
+        ),
+        (
+            "args = [\"-Dlog4j.",
+            "args = [\"{password}\", \"-Dlog4j.",
+            "other programs",
+        ),
+        ("outgoing = \"none\"", "outgoing = \"all\"", ""),
+    ] {
+        let error = error_after(MINECRAFT, from, to);
+        assert!(error.contains(message), "{error}");
+    }
+    // The password of Terraria must stay.
+    let rule = "[[versions]]\nfrom='1'\nto='2'\n[versions.files.'manager-config.txt']\nformat='properties'\nvalues={password='a'}";
+    let error = toml::from_str::<GameDefinition>(&format!("{TERRARIA}{rule}"));
+    assert!(error.unwrap_err().to_string().contains("removes a value"));
 }
 
 #[test]
@@ -318,13 +419,19 @@ fn rejects_a_definition_that_opens_the_server() {
     let error = error_after(TERRARIA, "access = \"password\"", "access = \"allowlist\"");
     assert!(error.contains("`access` is not `password`"), "{error}");
     error_after(TERRARIA, "access = \"password\"", "access = \"none\"");
+    let error = error_after(
+        MINECRAFT,
+        "access = \"allowlist\"",
+        "access = \"unchecked-allowlist\"",
+    );
+    assert!(error.contains("only for some versions"), "{error}");
 }
 
 #[test]
 fn rejects_a_definition_with_an_incorrect_value() {
     for (text, from, to) in [
         (MINECRAFT, "\"mojang\"", "\"script\""),
-        (MINECRAFT, "\"1.18.2\"", "\"latest\""),
+        (MINECRAFT, "\"1.2.5\" }", "\"latest\" }"),
         (MINECRAFT, "\"{java}\"", "\"java\""),
         (MINECRAFT, "runtime = \"java\"", "runtime = \"none\""),
         (MINECRAFT, "{memory_mib}", "{env.HOME}"),

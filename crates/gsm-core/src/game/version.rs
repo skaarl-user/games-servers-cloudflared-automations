@@ -39,6 +39,17 @@ fn number(text: &str) -> Option<u32> {
         .filter(|number: &u32| number.to_string() == text)
 }
 
+/// ```
+/// use gsm_core::game::Version;
+///
+/// assert_eq!(Version::from([1, 21, 11]).to_string(), "1.21.11");
+/// ```
+impl<const N: usize> From<[u32; N]> for Version {
+    fn from(numbers: [u32; N]) -> Self {
+        Self(numbers.into())
+    }
+}
+
 impl TryFrom<String> for Version {
     type Error = String;
 

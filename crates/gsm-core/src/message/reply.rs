@@ -123,7 +123,7 @@ pub struct GameSummary {
     pub id: GameId,
     /// The name that the user sees.
     pub name: String,
-    /// The method that keeps strangers out of the server.
+    /// The method that keeps strangers out of the server. Some versions can have a weaker one.
     pub access: AccessControl,
     /// The agreement that the user must accept.
     pub agreement: Option<Agreement>,
