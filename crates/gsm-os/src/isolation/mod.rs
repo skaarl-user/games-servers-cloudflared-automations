@@ -39,6 +39,9 @@ pub use platform::Process;
 
 /// The time that the launcher has to examine the isolation.
 const CHECK_LIMIT: Duration = Duration::from_secs(60);
+/// The time to wait for the exit code of a launcher that sent no correct report.
+const EXIT_LIMIT: Duration = Duration::from_secs(1);
+const NO_MESSAGE: &str = "the program that makes the isolation stopped without a message";
 /// The maximum size of the report of the launcher.
 const MAX_REPORT_BYTES: u64 = 64 * 1024;
 
@@ -219,10 +222,16 @@ pub async fn start(software: &Software, launch: &Launch) -> Result<GameServer, S
     let output = match confirmed(output).await {
         Ok(output) => output,
         Err(error) => {
+            let code = tokio::time::timeout(EXIT_LIMIT, process.wait()).await;
             // The launcher stopped or it does not answer. Its error is more important than this one.
             let _ = process.stop_by_force();
             let _ = process.wait().await;
-            return Err(error);
+            return Err(match (error, code) {
+                (StartError::NotAvailable(cause), Ok(Ok(code))) if cause == NO_MESSAGE => {
+                    StartError::NotAvailable(format!("{cause}. Its exit code is {code:#x}"))
+                }
+                (error, _) => error,
+            });
         }
     };
     Ok(GameServer {
@@ -284,9 +293,7 @@ async fn confirmed(output: PipeReader) -> Result<BufReader<PipeReader>, StartErr
         Ok(Report::Confirmed) => Ok(output),
         Ok(Report::NotAvailable { cause }) => Err(StartError::NotAvailable(cause)),
         Ok(Report::NotSafe { cause }) => Err(StartError::NotSafe(cause)),
-        Err(_) if text.trim().is_empty() => Err(StartError::NotAvailable(
-            "the program that makes the isolation stopped without a message".to_owned(),
-        )),
+        Err(_) if text.trim().is_empty() => Err(StartError::NotAvailable(NO_MESSAGE.to_owned())),
         Err(_) => Err(StartError::NotAvailable(text.trim().to_owned())),
     }
 }

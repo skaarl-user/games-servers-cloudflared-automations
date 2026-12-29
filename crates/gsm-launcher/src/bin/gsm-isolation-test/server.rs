@@ -11,7 +11,7 @@ use std::{
 
 use gsm_core::{config::MemoryMib, game::Outgoing};
 use gsm_os::{
-    isolation::{self, GameServer, Launch, MemoryLimit, StartError, Stop},
+    isolation::{self, GameServer, Launch, MemoryLimit, Software, StartError, Stop},
     relay::Limits,
     server_directory::ServerDirectory,
 };
@@ -72,6 +72,10 @@ pub(crate) async fn run(computer: &Computer, results: &mut Results) -> Result<()
     results.add(
         "a hole in the isolation prevents the start",
         hole(computer).await,
+    );
+    results.add(
+        "a launcher without a report prevents the start",
+        no_report(computer).await,
     );
     results.add(
         "the end of the daemon saves the world",
@@ -384,6 +388,24 @@ async fn hole(computer: &Computer) -> Result<(), String> {
             !launch.directory.join(attack::STARTED).exists(),
             "the server started before the check",
         ),
+        Err(error) => Err(format!("a different error: {error}")),
+        Ok(_) => Err("the server started".to_owned()),
+    }
+}
+
+/// A different program at the path of the launcher does not examine the isolation.
+async fn no_report(computer: &Computer) -> Result<(), String> {
+    let launch = launch(computer, "report", Mode::Serve)?;
+    let software = Software {
+        launcher: PathBuf::from(if cfg!(windows) {
+            r"C:\Windows\System32\whoami.exe"
+        } else {
+            "/usr/bin/true"
+        }),
+        ..computer.software.clone()
+    };
+    match isolation::start(&software, &launch).await {
+        Err(StartError::NotAvailable(_)) => Ok(()),
         Err(error) => Err(format!("a different error: {error}")),
         Ok(_) => Err("the server started".to_owned()),
     }

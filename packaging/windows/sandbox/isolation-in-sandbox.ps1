@@ -9,13 +9,15 @@ if ((whoami.exe) -notlike '*\WDAGUtilityAccount' -or $PSScriptRoot -ne 'C:\kit')
 
 $results = 'C:\results\results.txt'
 # If Smart App Control stays on, Windows does not start the test program and shows the cause.
+# CiTool cannot show the list of policies in the Sandbox. DeviceGuard shows 0 for off, 1 for evaluation, and 2 for on.
 $prepare = {
   $policy = 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy'
+  $guard = @{ Namespace = 'root\Microsoft\Windows\DeviceGuard'; ClassName = 'Win32_DeviceGuard' }
   "Smart App Control at the start: $((Get-ItemProperty $policy).VerifiedAndReputablePolicyState)"
-  '' | CiTool.exe -lp -json
+  "DeviceGuard at the start: $((Get-CimInstance @guard).UsermodeCodeIntegrityPolicyEnforcementStatus)"
   Set-ItemProperty $policy VerifiedAndReputablePolicyState 0 -Type DWord
   '' | CiTool.exe --refresh -json
-  '' | CiTool.exe --list-policies -json
+  "DeviceGuard after the change: $((Get-CimInstance @guard).UsermodeCodeIntegrityPolicyEnforcementStatus)"
 }
 & $prepare *>&1 | Tee-Object $results
 # Smart App Control also limits this PowerShell process. Thus, the tests need a new process.

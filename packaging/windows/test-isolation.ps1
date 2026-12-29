@@ -15,7 +15,7 @@ The script uses Windows PowerShell 5.1, because Windows Sandbox does not contain
 [CmdletBinding()]
 param(
   # The directory that contains gsm-launcher.exe and gsm-isolation-test.exe.
-  [string] $Programs = $PSScriptRoot,
+  [string] $Programs,
   # The script starts itself with this option as the new user. It then writes the results into this directory.
   [string] $Results
 )
@@ -23,6 +23,8 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+# In `param`, Windows PowerShell does not know the directory of the script yet.
+if (-not $Programs) { $Programs = $PSScriptRoot }
 
 $user = 'gsm-isolation-test'
 # Windows permits all apps to read `Program Files`. A game server in the isolation needs this right.
@@ -31,9 +33,14 @@ $directory = "$env:ProgramFiles\gsm-isolation-test"
 function Invoke-Test {
   # S-1-16-8192 is a usual program, and S-1-16-12288 is a program with administrator rights.
   Write-Host "User: $(whoami.exe) $((whoami.exe /groups /fo csv) -match 'S-1-16-')"
+  $options = @()
+  if (Test-Path "$directory\java\bin\javac.exe") { $options += '--java', "$directory\java" }
+  if (Test-Path "$directory\terraria\1462\Windows") { $options += '--terraria', "$directory\terraria\1462\Windows" }
   # The test program writes some messages to the error output. They must not stop this script.
   $ErrorActionPreference = 'Continue'
-  & "$directory\gsm-isolation-test.exe" --java "$directory\java" --terraria "$directory\terraria\1462\Windows"
+  # If Windows does not start the test program, this failure stays.
+  $global:LASTEXITCODE = 1
+  & "$directory\gsm-isolation-test.exe" $options
 }
 
 if ($Results) {
@@ -85,12 +92,22 @@ function Install-Package([string] $File, [string[]] $Properties = @()) {
   if ($process.ExitCode -ne 0) { throw "The installation of $File gives the code $($process.ExitCode)." }
 }
 
+# If a program is not available, the other tests continue. The result is then a failure.
+$complete = $true
 function Install-All {
   New-Item -ItemType Directory -Force $directory | Out-Null
   Copy-Item "$Programs\gsm-launcher.exe", "$Programs\gsm-isolation-test.exe", $PSCommandPath $directory
-  Install-Package (Get-VerifiedFile @java) "INSTALLDIR=`"$directory\java`""
-  Install-Package (Get-VerifiedFile @xna)
-  Expand-Archive -Force (Get-VerifiedFile @terraria) "$directory\terraria"
+  $steps = @(
+    { Install-Package (Get-VerifiedFile @java) "INSTALLDIR=`"$directory\java`"" }
+    { Install-Package (Get-VerifiedFile @xna) }
+    { Expand-Archive -Force (Get-VerifiedFile @terraria) "$directory\terraria" }
+  )
+  foreach ($step in $steps) {
+    try { & $step } catch {
+      Write-Host "FAIL  $_"
+      $script:complete = $false
+    }
+  }
 }
 
 # Makes a user without administrator rights, and does the tests as this user. The result is the exit code.
@@ -124,6 +141,10 @@ Invoke-Test
 $code = $LASTEXITCODE
 Write-Host '', '==== Without administrator rights ===='
 $codeOfUser = Invoke-TestAsUser
+if (-not $complete) {
+  Write-Host 'FAIL  A program for the tests is missing. See the messages at the start.'
+  exit 1
+}
 if ($code -ne 0 -or $codeOfUser -ne 0) {
   Write-Host "FAIL  The exit codes are $code (with administrator rights) and $codeOfUser (without)."
   exit 1

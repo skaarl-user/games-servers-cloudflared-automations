@@ -66,16 +66,19 @@ impl Computer {
             base.join("shared")
         };
         for directory in [&base, &shared] {
-            fs::create_dir_all(directory)?;
+            fs::create_dir_all(directory).map_err(during("make a directory"))?;
         }
         let private_directory = base.join("state");
-        private::create_directory(&private_directory)?;
+        private::create_directory(&private_directory)
+            .map_err(during("make the private directory"))?;
         let private_file = base.join("Documents").join("secret.txt");
         let shared_file = shared.join("photo.txt");
-        let other_server = make_server_directory(&base, &server_name("other")?)?.join("world.txt");
+        let other_server = make_server_directory(&base, &server_name("other")?)
+            .map_err(during("make the directory of a game server"))?
+            .join("world.txt");
         for file in [&private_file, &shared_file, &other_server] {
             fs::create_dir_all(file.parent().unwrap_or(&base))?;
-            fs::write(file, PRIVATE)?;
+            fs::write(file, PRIVATE).map_err(during("write a test file"))?;
         }
         permit_all_users(&shared)?;
         #[cfg(windows)]
@@ -83,19 +86,21 @@ impl Computer {
 
         let runtime = base.join("run");
         let daemon = local::Address::of_user(|_| Some(runtime.clone().into()))?;
-        let listener = local::Listener::bind(&daemon)?;
+        let listener =
+            local::Listener::bind(&daemon).map_err(during("open the address of the daemon"))?;
         // A daemon that does not accept connections would also stop an attacker.
         tokio::spawn(async move {
             loop {
                 let _ = listener.accept().await;
             }
         });
-        let service = service()?;
+        let service = service().map_err(during("open a port"))?;
         let this_program = std::env::current_exe()?;
         let process = Command::new(&this_program)
             .args([attack::COMMAND, attack::WAIT])
             .stdin(process::Stdio::piped())
-            .spawn()?;
+            .spawn()
+            .map_err(during("start a different program"))?;
         let file_service = base.join("service.sock");
         let abstract_service = name;
         #[cfg(target_os = "linux")]
@@ -138,6 +143,11 @@ impl Computer {
         }
         Ok(())
     }
+}
+
+/// Adds the action to an error.
+fn during(action: &'static str) -> impl Fn(io::Error) -> io::Error {
+    move |error| io::Error::other(format!("cannot {action}: {error}"))
 }
 
 /// The directory that contains the directories of all game servers.
