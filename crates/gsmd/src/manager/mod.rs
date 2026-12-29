@@ -278,9 +278,11 @@ impl Manager {
             }
 
             Command::ListServers => {
-                self.reload()?;
+                // The user must see and stop the servers also when a file of the configuration is not correct.
+                let problem = self.reload().err();
                 let servers = self.servers.keys().filter_map(|name| self.summary(name));
-                return Ok(Some(Reply::Servers(servers.collect())));
+                let servers = servers.collect();
+                return Ok(Some(Reply::Servers { servers, problem }));
             }
             Command::CreateServer { server, game } => self.create(&server, &game)?,
             Command::AcceptAgreement { server, agreement } => {

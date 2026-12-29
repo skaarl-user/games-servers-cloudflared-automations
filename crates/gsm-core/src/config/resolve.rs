@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, fmt, fmt::Write as _};
+use std::{collections::BTreeMap, fmt};
 
 use serde::Deserialize;
 use toml::{
@@ -88,28 +88,6 @@ impl Resolved {
     #[must_use]
     pub fn entries(&self) -> &[Entry] {
         &self.entries
-    }
-
-    /// Writes the configuration in the TOML format.
-    ///
-    /// With `sources`, a comment after each value shows its source.
-    #[must_use]
-    pub fn to_toml(&self, sources: bool) -> String {
-        let mut tables: BTreeMap<&[String], Vec<String>> = BTreeMap::new();
-        for entry in &self.entries {
-            let (table, name) = entry.key.split_last();
-            let mut line = format!("{name} = {}", entry.value);
-            if sources {
-                // A write to a `String` cannot fail.
-                let _ = write!(line, "  # {}", entry.source);
-            }
-            tables.entry(table).or_default().push(line);
-        }
-        tables
-            .into_iter()
-            .map(|(table, lines)| format!("[{}]\n{}\n", table.join("."), lines.join("\n")))
-            .collect::<Vec<_>>()
-            .join("\n")
     }
 }
 
@@ -300,6 +278,7 @@ fn locate(problem: Problem, values: &BTreeMap<Key, Entry>) -> ConfigError {
 mod tests {
     use super::*;
     use crate::config::{Access, AddOn, Channel, Dns, LogLevel, SettingValue};
+    use crate::message::ConfigEntry;
 
     /// The two games of the first release.
     fn resolve(files: Vec<SourceFile>) -> Result<Resolved, Vec<ConfigError>> {
@@ -597,8 +576,9 @@ mod tests {
     fn writes_the_values_and_their_sources() {
         let resolved =
             resolve(vec![user("servers.d/a.d/50-gui.conf", "game = 'terraria'")]).unwrap();
+        let entries: Vec<_> = resolved.entries().iter().map(ConfigEntry::from).collect();
         assert_eq!(
-            resolved.to_toml(true),
+            ConfigEntry::to_toml(&entries, true),
             "\
 [addons]
 selected = [\"cloudflared\"]  # default
@@ -626,8 +606,8 @@ world_size = \"medium\"  # default
 channel = \"stable\"  # default
 "
         );
-        assert!(!resolved.to_toml(false).contains('#'));
-        let parsed: Table = resolved.to_toml(true).parse().unwrap();
+        assert!(!ConfigEntry::to_toml(&entries, false).contains('#'));
+        let parsed: Table = ConfigEntry::to_toml(&entries, true).parse().unwrap();
         assert_eq!(parsed, Table::try_from(resolved.config()).unwrap());
     }
 }

@@ -1,3 +1,5 @@
+use std::{collections::BTreeMap, fmt::Write as _};
+
 use serde::{Deserialize, Serialize};
 use toml::Value;
 
@@ -51,7 +53,12 @@ pub enum Reply {
     /// The versions of a game. The newest version is the first.
     Versions(Vec<VersionSummary>),
     /// The game servers.
-    Servers(Vec<ServerSummary>),
+    Servers {
+        /// The servers of the last correct configuration.
+        servers: Vec<ServerSummary>,
+        /// The errors of the present configuration. No server can start until the user corrects them.
+        problem: Option<String>,
+    },
     /// The newest lines of a log, with a maximum of [`MAX_LOG_LINES`]. The newest line is the last.
     Log(Vec<LogLine>),
     /// The password that the players need.
@@ -225,6 +232,28 @@ pub struct ConfigEntry {
     pub value: Value,
     /// The word `default`, or the file and the line that contain the value.
     pub source: String,
+}
+
+impl ConfigEntry {
+    /// Writes settings in the TOML format.
+    ///
+    /// With `sources`, a comment after each value shows its source.
+    #[must_use]
+    pub fn to_toml(entries: &[Self], sources: bool) -> String {
+        let mut tables: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+        for entry in entries {
+            let (table, name) = entry.key.rsplit_once('.').unwrap_or(("", &entry.key));
+            let mut line = format!("{name} = {}", entry.value);
+            if sources {
+                // A write to a `String` cannot fail.
+                let _ = write!(line, "  # {}", entry.source);
+            }
+            tables.entry(table).or_default().push(line);
+        }
+        let tables = tables.into_iter();
+        let tables = tables.map(|(table, lines)| format!("[{table}]\n{}\n", lines.join("\n")));
+        tables.collect::<Vec<_>>().join("\n")
+    }
 }
 
 impl From<&crate::config::Entry> for ConfigEntry {

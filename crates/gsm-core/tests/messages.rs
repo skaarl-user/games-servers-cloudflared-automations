@@ -195,13 +195,16 @@ fn replies() -> Vec<Reply> {
             version: "1.6.4".parse().unwrap(),
             access_control: AccessControl::UncheckedAllowlist,
         }]),
-        Reply::Servers(vec![
-            summary(Status::Stopping { overdue: true }),
-            summary(Status::Failed {
-                failure,
-                starts_again: true,
-            }),
-        ]),
+        Reply::Servers {
+            servers: vec![
+                summary(Status::Stopping { overdue: true }),
+                summary(Status::Failed {
+                    failure,
+                    starts_again: true,
+                }),
+            ],
+            problem: Some("User/a.conf:1: `servers.a.port`: use a different port".to_owned()),
+        },
         Reply::Log(vec![LogLine::from("Done!".to_owned())]),
         Reply::Password(Secret::new("tr0ub4dor")),
         Reply::Backups(vec![BackupSummary {
