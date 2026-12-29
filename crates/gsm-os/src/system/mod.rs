@@ -12,6 +12,7 @@ mod job;
 mod program;
 mod registry;
 pub(crate) mod rights;
+mod session;
 
 use std::{
     ffi::OsStr, fs::File, io, os::windows::ffi::OsStrExt, os::windows::io::AsRawHandle, ptr,
@@ -33,6 +34,7 @@ pub(crate) use identity::{Sid, remove_container};
 pub(crate) use job::Job;
 pub(crate) use program::{Isolated, Kind, Process, Program};
 pub use registry::registry_text_of_user;
+pub use session::on_end_of_session;
 
 /// The number of names (hard links) of a file.
 pub(crate) fn number_of_names(file: &File) -> io::Result<u32> {

@@ -109,15 +109,31 @@ async fn stop_signal(inputs: mpsc::Sender<Input>) {
     }
 }
 
-/// Waits for the signal that stops the daemon.
+/// Waits for the signal that stops the daemon, or for the end of the Windows session.
 #[cfg(windows)]
 async fn stop_signal(inputs: mpsc::Sender<Input>) {
-    match tokio::signal::windows::ctrl_c() {
-        Ok(mut signal) => {
-            while signal.recv().await.is_some() {
-                let _ = inputs.send(Input::Stop).await;
-            }
+    use tokio::signal::windows::{ctrl_c, ctrl_close};
+
+    let at_end = inputs.clone();
+    let result = gsm_os::on_end_of_session(move || {
+        // A thread of Windows calls this function. It is not a thread of `tokio`.
+        let _ = at_end.blocking_send(Input::Stop);
+    });
+    if let Err(error) = result {
+        daemon_log::error(&format!(
+            "the daemon cannot see the end of the Windows session: {error}"
+        ));
+    }
+    // A user can also start the daemon in a terminal.
+    let (Ok(mut interrupt), Ok(mut close)) = (ctrl_c(), ctrl_close()) else {
+        daemon_log::error("the daemon cannot receive signals");
+        return;
+    };
+    loop {
+        tokio::select! {
+            _ = interrupt.recv() => {}
+            _ = close.recv() => {}
         }
-        Err(error) => daemon_log::error(&format!("the daemon cannot receive signals: {error}")),
+        let _ = inputs.send(Input::Stop).await;
     }
 }

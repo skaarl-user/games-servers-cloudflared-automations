@@ -10,10 +10,22 @@ outgoing = "https"
 agreement = { name = "Minecraft End User License Agreement", url = "https://aka.ms/MinecraftEULA" }
 
 # All versions accept `nogui`, but old versions do not know `--nogui`.
+# On Windows, Java writes its output in the old encoding of the system language, but the software reads UTF-8.
+# Java 8 and 17 use the options with `sun` and `file`. Later versions use `stdout.encoding` and `stderr.encoding`.
 [start.windows]
 runtime = "java"
 program = "{java}"
-args = ["-Xmx{memory_mib}M", "-jar", "server.jar", "nogui"]
+args = [
+    "-Xmx{memory_mib}M",
+    "-Dfile.encoding=UTF-8",
+    "-Dstdout.encoding=UTF-8",
+    "-Dsun.stdout.encoding=UTF-8",
+    "-Dstderr.encoding=UTF-8",
+    "-Dsun.stderr.encoding=UTF-8",
+    "-jar",
+    "server.jar",
+    "nogui",
+]
 
 [start.linux]
 runtime = "java"

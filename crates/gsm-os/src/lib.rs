@@ -9,6 +9,7 @@
 //! - [`server_directory`] handles the files of a game server as hostile data.
 //! - `final_path` gives the path of an open file without links. Only Windows has it.
 //! - `registry_text_of_user` reads a text from the Windows registry.
+//! - `on_end_of_session` lets the daemon stop its servers when the user signs out of Windows.
 //!
 //! This is the only crate that can contain `unsafe` code (ADR 0010). Only the Windows functions need it.
 #![cfg_attr(not(windows), forbid(unsafe_code))]
@@ -39,4 +40,4 @@ mod system;
 mod unique;
 
 #[cfg(windows)]
-pub use system::{final_path, registry_text_of_user};
+pub use system::{final_path, on_end_of_session, registry_text_of_user};
