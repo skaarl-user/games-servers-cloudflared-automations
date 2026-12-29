@@ -107,7 +107,7 @@ The server archive 1.4.6.2 refers to `Microsoft.Xna.Framework`, but it does not 
 These parts are not tested:
 
 - The installation of the XNA Framework with our code, because a person must accept its license. Its location comes from the data in its installer.
-- `winget` on Windows 11, and in a language that is not English.
+- All installers on Windows 11, and `winget` in a language that is not English.
 - The answer **No** to the question for administrator rights.
 
 The [installation tests](../setup/installation-tests.md) in Windows Sandbox can show the first item.

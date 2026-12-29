@@ -67,6 +67,8 @@ The tests used Linux, without a network.
 - Each server with the correction saved its world and stopped correctly.
 - 1.17.1 operates with Java 17. Mojang names Java 16.
 - 1.2.5, 1.3.2, 1.4.7, 1.5.2, 1.6.1, and 1.6.4 start with Java 8, answer a status request, save, and stop.
+- In the isolation, 1.2.5, 1.6.4, 1.7.2, 1.12.2, 1.16.5, 1.17.1, 1.18.1, and 26.4.1 passed all tests on Linux.
+  1.16.5 and 26.4.1 also passed on Windows Server 2025.
 - The versions 1.2.5 to 1.6.4 examine the accounts only through `http://session.minecraft.net`. We could not test this service from the cloud environment.
 
 ## Mod loaders
