@@ -125,6 +125,11 @@ The daemon answers each request with the number of the request. It also sends ev
 | Backups of the worlds | `%LOCALAPPDATA%\<product>\backups` | `$XDG_DATA_HOME/<product>/backups` |
 | Private files, metadata, and logs | `%LOCALAPPDATA%\<product>\state` | `$XDG_STATE_HOME/<product>` |
 
+The [rules for the server files and the backups](../adr/0006-game-servers-as-data.md#sources-of-the-server-files) are in ADR 0006.
+
+- A hacked game server can put links into its directory. Thus, the daemon uses only `gsm_os::ServerDirectory` for the files in it.
+- The list with the hashes of the server files is a private file in `state`. The game server cannot change it.
+
 ## Example: start a server with Cloudflared
 
 1. The GUI sends `start` to the daemon.

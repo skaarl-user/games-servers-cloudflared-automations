@@ -10,6 +10,7 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Allowlist | The list of the players that a game server accepts. |
 | Attestation (GitHub) | A signed statement from GitHub about the source code and the workflow of a file. |
 | Authenticode signature | A signature that tells Windows the publisher of a program. |
+| Backup | A `.zip` file with a copy of the world of one game server. |
 | Checksum | The hash that a publisher supplies for a file. The software compares it with the hash of the download. |
 | Core | The Rust library that manages game servers. It does not depend on the GUI. |
 | Daemon | The program `gsmd`. It operates in the background and owns the game servers. |
@@ -65,6 +66,8 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Update channel | A sequence of releases that the updater follows: `stable` or `rc`. |
 | UPnP | A protocol that lets software add port forwarding rules to a router. |
 | User | A person who installs and operates the software. |
+| Version rule | A part of a game definition that changes the start of some versions of the game. |
 | Virtual drive | A drive letter that shows a directory as the root of a drive. The command `subst` also makes it. |
+| World | The files of a game server that contain the progress of the players. |
 | Window station | A Windows object that contains desktops and one clipboard. The user sees only the station `WinSta0`. |
 | Windows Sandbox | A temporary, isolated Windows on the same computer. It deletes everything when it closes. |

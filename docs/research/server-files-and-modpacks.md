@@ -1,10 +1,11 @@
 # Server files and modpacks
 
-Date: 2026-12-28. This document is research, not a decision.
+Date: 2026-12-28, with the [tests of old Minecraft versions](#tests-of-old-minecraft-versions) from 2026-12-29. This document is research, not a decision.
 It shows how the software can get the server files for each version and modpack.
 
 "Tested" means that we did the action in the cloud environment, on Linux.
-We did not start a Minecraft server, because a person must accept its agreement first. No test used Windows or our isolation.
+In the first part, we did not start a Minecraft server, because a person must accept its agreement first. No test used Windows or our isolation.
+The owner accepted the agreement for our tests on 2026-12-29.
 
 ## Result
 
@@ -14,7 +15,7 @@ We did not start a Minecraft server, because a person must accept its agreement 
 | Modrinth modpack | Yes | No | SHA-1 and SHA-512 | Tested: 36 files, all hashes correct |
 | FTB modpack | Yes, without the FTB installer | No | SHA-1, SHA-256, and SHA-512 | Tested: 588 of 7,301 files, all hashes correct |
 | CurseForge modpack | No. The user downloads one file in the browser. | A key is necessary for the automatic method | Not found for the browser method | Terms read |
-| Terraria | Yes, from the Steam library | Steam | Steam does the check | Not tested |
+| Terraria | Yes, from the Steam library | Steam | Steam does the check | Tested with an artificial Steam library. Not tested with a real one. |
 | tModLoader | Yes, from Steam | Steam | Steam does the check | Not tested |
 
 ## Minecraft without mods
@@ -34,9 +35,39 @@ The version list of Mojang gives each version, its server file, and its Java ver
 
 - One computer can thus need more than one Java version. Each server must use its own version.
 - Versions 1.7 to 1.18 have the Log4Shell defect. Mojang gives a start argument or a configuration file for each version [1].
-- Version 1.18.1 corrects the defect [1].
+- Version 1.18.1 corrects the defect [1]. It still contains the old library. See the [tests](#tests-of-old-minecraft-versions).
 - The agreement permits a person to install and operate the server. It does not permit us to distribute the server file [2].
 - Thus, always download the file from Mojang. Do not put it in our releases.
+- 67 server files are at `piston-data.mojang.com`, and 32 older files are at `launcher.mojang.com`.
+
+### Tests of old Minecraft versions
+
+The versions contain these log libraries. We read them in the server files:
+
+| Minecraft | Log4j |
+|---|---|
+| 1.2.5 to 1.6.4 | None |
+| 1.7.2 to 1.11.2 | 2.0-beta9 |
+| 1.12 to 1.16.5 | 2.8.1 |
+| 1.17 to 1.18.1 | 2.14.1 |
+| 1.18.2 and later | 2.17.0 or later |
+
+We sent the text `${jndi:ldap://127.0.0.1:…}` to each server with the console command `say`. A small program counted the LDAP connections.
+A player also tried to join with the name `${java:version}`.
+The tests used Linux, without a network.
+
+| Versions | Without the correction | With the correction |
+|---|---|---|
+| 1.7.2, 1.11.2, 1.12.2, 1.16.5 | 3 connections: the attack operates | No connection |
+| 1.17.1 | 9 connections: the attack operates | No connection |
+| 1.7.10, 1.8.9, 1.9.4, 1.12, 1.13.2, 1.14.4, 1.15.2, 1.18 | Not tested | No connection |
+| 1.18.1 | No connection | No connection |
+| 1.18.2, 26.4.1 | No connection | Not necessary |
+
+- Each server with the correction saved its world and stopped correctly.
+- 1.17.1 operates with Java 17. Mojang names Java 16.
+- 1.2.5, 1.3.2, 1.4.7, 1.5.2, 1.6.1, and 1.6.4 start with Java 8, answer a status request, save, and stop.
+- The versions 1.2.5 to 1.6.4 examine the accounts only through `http://session.minecraft.net`. We could not test this service from the cloud environment.
 
 ## Mod loaders
 
@@ -230,7 +261,7 @@ On 2026-12-28, the owner decided that modpacks come in the release after the fir
 
 | Stage | Contents |
 |---|---|
-| First release | Minecraft without mods, from version 1.18.1. Terraria from the Steam library only. |
+| First release | Minecraft without mods. Terraria from the Steam library only. The owner decided on 2026-12-29 to offer all Minecraft versions with a server file. |
 | Next release, part 1 | Modrinth and FTB, with Fabric and NeoForge |
 | Next release, part 2 | Import of a CurseForge server file. Forge, and older Minecraft versions with the corrections of Mojang. |
 | Later | tModLoader, when it supports the current game. "Open to LAN", if the owner accepts the risk. |

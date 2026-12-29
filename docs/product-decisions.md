@@ -11,6 +11,12 @@ The first release supports two games:
 - Terraria, the Steam version for desktop computers.
 
 The first release supports only the normal servers, without mods.
+The owner also made these decisions on 2026-12-29:
+
+- Offer all Minecraft versions with a server file, from 1.2.5. Correct the defect Log4Shell in the versions that have it.
+- Offer the versions 1.2.5 to 1.6.4 without the examination of the accounts, because the old service of Mojang does not operate.
+  The [reasons and the limits](adr/0006-game-servers-as-data.md#old-versions-of-minecraft) are in ADR 0006.
+
 Support for Minecraft modpacks comes in the release after it. Modrinth and FTB are first, and the CurseForge server files are next.
 For CurseForge, the default is a server file that the user downloads in the browser. As an option, the user can supply their own CurseForge key.
 The facts are in [the research](research/server-files-and-modpacks.md).
