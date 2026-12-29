@@ -65,17 +65,22 @@ function Invoke-Installer([string] $Action, [string] $Msi) {
   if ($process.ExitCode -ne 0) { throw "msiexec $Action gives the exit code $($process.ExitCode)." }
 }
 
+# Gets a file and verifies it. The result is its path.
+function Get-VerifiedFile([string] $Uri, [string] $Hash) {
+  $file = Join-Path $env:TEMP (Split-Path -Leaf $Uri)
+  Invoke-WebRequest -OutFile $file -Uri $Uri
+  $actual = (Get-FileHash -Algorithm SHA256 $file).Hash
+  if ($actual -ne $Hash) { throw "The checksum of $file is not correct: $actual" }
+  $file
+}
+
 # The build computer has no Steam. Thus, the script puts the server of the publisher into an artificial library.
 function Install-ArtificialSteam {
   $steam = "$env:SystemDrive\artificial-steam"
   $game = "$steam\steamapps\common\Terraria"
-  $file = "$env:TEMP\terraria-server-1462.zip"
-  Invoke-WebRequest -OutFile $file -Uri 'https://terraria.org/api/download/pc-dedicated-server/terraria-server-1462.zip'
   # We calculated this checksum, because the publisher supplies none.
-  $hash = (Get-FileHash -Algorithm SHA256 $file).Hash
-  if ($hash -ne '51a1f96c9f2c781cfaa28bd2467d4d11427fad3da90c3e6d21984ba6278deb80') {
-    throw "The checksum of the Terraria server is not correct: $hash"
-  }
+  $file = Get-VerifiedFile 'https://terraria.org/api/download/pc-dedicated-server/terraria-server-1462.zip' `
+    '51a1f96c9f2c781cfaa28bd2467d4d11427fad3da90c3e6d21984ba6278deb80'
   Expand-Archive $file "$steam\download"
   New-Item -ItemType Directory -Force (Split-Path $game) | Out-Null
   Move-Item "$steam\download\1462\Windows" $game
@@ -118,8 +123,13 @@ Write-Host '', '==== Terraria ===='
 Install-ArtificialSteam
 Invoke-Gsm 'versions terraria' '1.4.6.2'
 Invoke-Gsm 'create pals terraria' 'gsm install pals'
-Invoke-Gsm 'install pals' '1.4.6.2'
-Invoke-Gsm 'dependency install xna --method download' 'is on this computer now'
+Invoke-Gsm 'install pals' 'gsm dependency install xna'
+Invoke-Gsm 'dependency list xna' 'Microsoft Corporation'
+# Our software shows the license of the XNA Framework to the user, and it waits for an answer. This computer has no user.
+# Thus, the script installs it directly, as test-isolation.ps1 also does.
+Invoke-Installer '/i' (Get-VerifiedFile `
+    'https://download.microsoft.com/download/5/3/A/53A804C8-EC78-43CD-A0F0-2FB4D45603D3/xnafx40_redist.msi' `
+    '2b03c130c4bb5f106b9619bea8150201f7e982709cfe9a0cc8bde75ff0a83b27')
 Invoke-Gsm 'config set servers.pals.settings.world_size small'
 Invoke-Gsm 'start pals' 'localhost:7777', 'gsm password pals'
 Invoke-Gsm 'console pals playing' 'No players connected'
@@ -135,5 +145,7 @@ foreach ($name in 'survival', 'pals') {
   if (Test-Path "$servers\$name") { throw "The server test failed: the directory of $name exists after the removal." }
 }
 Invoke-Gsm 'daemon stop' 'The daemon stopped'
+# The process ends a short time after its last message. The installer cannot remove a program that operates.
+Wait-Process -Name gsmd -Timeout 30 -ErrorAction Ignore
 Invoke-Installer '/x' $msi[0].FullName
 Write-Host 'All tests of the servers passed.'
