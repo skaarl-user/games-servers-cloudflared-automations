@@ -104,7 +104,8 @@ A second build on a different computer would show this, if the two builds give e
 | Too much traffic or memory use | Hostile player | Memory limit. A limited log size. | A stranger can stop the server |
 | A changed server file | Supplier, network | Hash check before each installation ([0006](../adr/0006-game-servers-as-data.md)) | Mojang supplies only a SHA-1 hash |
 | A hacked game server changes its own program for the next start | Hostile player | SHA-256 hashes outside the isolation, and a check before each start | Other files in the server directory, such as the settings that the software does not write |
-| A backup with hostile paths or a very large size | Hostile player, local program | Accept only the locations of the world. Do not follow links. Limit the size and the number of files. | A world with hostile data |
+| A world with links or a very large size enters a backup | Hostile player | Do not follow links. Limit the size and the number of files. A failure keeps the old backups. | The world itself can contain hostile data |
+| A changed backup writes files outside the world | Local program | Accept only the locations of the world. Write the files into a new directory first. | A very large backup can fill the disk |
 | A damaged world | All | Stop command first. A backup before each server update. Refuse an older server version. | A power failure |
 
 ### Local programs and users
