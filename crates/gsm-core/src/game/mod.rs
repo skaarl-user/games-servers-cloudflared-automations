@@ -9,6 +9,7 @@ mod path;
 mod plan;
 mod properties;
 mod template;
+mod version;
 
 pub use definition::{
     AccessControl, Agreement, ConsoleEncoding, GameDefinition, Outgoing, Platform, Port, Program,
@@ -18,3 +19,4 @@ pub use path::RelativePath;
 pub use plan::{StartError, StartInput, StartPlan};
 pub use properties::PropertyName;
 pub use template::{Placeholder, Template};
+pub use version::Version;

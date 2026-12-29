@@ -494,7 +494,7 @@ mod tests {
     const SECOND: Duration = Duration::from_secs(1);
 
     fn game() -> GameDefinition {
-        toml::from_str(include_str!("../tests/games/terraria.toml")).unwrap()
+        toml::from_str(include_str!("../../gsm-games/games/terraria.toml")).unwrap()
     }
 
     /// A server with a clock.

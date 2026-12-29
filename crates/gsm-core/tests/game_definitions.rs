@@ -18,8 +18,8 @@ use gsm_core::{
 };
 use toml::{Table, Value};
 
-const MINECRAFT: &str = include_str!("games/minecraft-java.toml");
-const TERRARIA: &str = include_str!("games/terraria.toml");
+const MINECRAFT: &str = include_str!("../../gsm-games/games/minecraft-java.toml");
+const TERRARIA: &str = include_str!("../../gsm-games/games/terraria.toml");
 
 fn parse(text: &str) -> GameDefinition {
     toml::from_str(text).unwrap()
@@ -67,7 +67,12 @@ impl Values {
 #[test]
 fn describes_minecraft() {
     let game = parse(MINECRAFT);
-    assert_eq!(game.source, Source::Mojang {});
+    assert_eq!(
+        game.source,
+        Source::Mojang {
+            oldest_version: "1.18.2".parse().unwrap()
+        }
+    );
     assert_eq!(game.stop.console.as_str(), "stop");
     assert_eq!(game.stop.timeout, Duration::from_mins(2));
     for platform in [Platform::Windows, Platform::Linux] {
@@ -95,7 +100,14 @@ fn describes_minecraft() {
 #[test]
 fn describes_terraria() {
     let game = parse(TERRARIA);
-    assert_eq!(game.source, Source::SteamLibrary { app: 105_600 });
+    assert_eq!(
+        game.source,
+        Source::SteamLibrary {
+            app: 105_600,
+            exclude: vec![path("Content")],
+            version_file: path("TerrariaServer.exe"),
+        }
+    );
     for (platform, runtime, program, encoding) in [
         (
             Platform::Windows,
@@ -312,6 +324,7 @@ fn rejects_a_definition_that_opens_the_server() {
 fn rejects_a_definition_with_an_incorrect_value() {
     for (text, from, to) in [
         (MINECRAFT, "\"mojang\"", "\"script\""),
+        (MINECRAFT, "\"1.18.2\"", "\"latest\""),
         (MINECRAFT, "\"{java}\"", "\"java\""),
         (MINECRAFT, "runtime = \"java\"", "runtime = \"none\""),
         (MINECRAFT, "{memory_mib}", "{env.HOME}"),
@@ -334,6 +347,12 @@ fn rejects_a_definition_with_an_incorrect_value() {
         (TERRARIA, "TerrariaServer.exe", "C:/Windows/cmd.exe"),
         (TERRARIA, "TerrariaServer.exe", "../cmd.exe"),
         (TERRARIA, "105600", "\"105600\""),
+        (TERRARIA, "[\"Content\"]", "[\"../..\"]"),
+        (
+            TERRARIA,
+            "file = \"TerrariaServer.exe\"",
+            "file = \"C:/a.exe\"",
+        ),
         (TERRARIA, "\"utf-16\"", "\"latin-1\""),
     ] {
         error_after(text, from, to);

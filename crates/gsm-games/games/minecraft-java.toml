@@ -1,6 +1,7 @@
 id = "minecraft-java"
 name = "Minecraft Java Edition"
-source = { kind = "mojang" }
+# Version 1.18.2 is the first one with a corrected Log4j library (Log4Shell).
+source = { kind = "mojang", oldest_version = "1.18.2" }
 stop = { console = "stop", timeout_seconds = 120 }
 ready = { port = "game", timeout_seconds = 600 }
 backup = ["world"]

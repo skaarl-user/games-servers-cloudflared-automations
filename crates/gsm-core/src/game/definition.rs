@@ -5,7 +5,7 @@ use std::{
 
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::{Placeholder, RelativePath, Template, properties::PropertyName};
+use super::{Placeholder, RelativePath, Template, Version, properties::PropertyName};
 use crate::{addon::Protocol, config::GameId, text::ConsoleLine};
 
 /// The description of one game (ADR 0006).
@@ -46,13 +46,19 @@ pub struct GameDefinition {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Source {
-    /// The version list of Mojang.
-    // The braces are necessary. Without them, `serde` ignores an unknown key.
-    Mojang {},
-    /// A game in the Steam library of the user.
+    /// The version list of Mojang. The server file gets the name `server.jar`.
+    Mojang {
+        /// The software does not offer an older version, for example because of a known defect.
+        oldest_version: Version,
+    },
+    /// A game in the Steam library of the user. The software copies the files of the game into the server directory.
     SteamLibrary {
         /// The number of the game in Steam.
         app: u32,
+        /// The files and directories of the game that the server does not need.
+        exclude: Vec<RelativePath>,
+        /// The Windows program that contains the version of the game. Steam does not supply this version.
+        version_file: RelativePath,
     },
 }
 
