@@ -163,6 +163,6 @@ A stable release needs a check against the applicable ASVS chapters. Record each
 - On Windows 11: the connections of an isolated game server to the internet, because Windows Sandbox had no internet access.
   On Windows Server 2025, the [isolation tests](../setup/isolation-tests.md) showed that the rules operate.
 - The Terraria server from a real Steam library.
-- The daemon and the command line on real Windows. The [server tests](../setup/builds.md#workflows) in `rc.yml` must show this before the first release.
+- The daemon and the command line on Windows 11 with a person. On Windows Server 2025, the [server tests](../setup/builds.md#workflows) passed for `0.2.0-rc`.
 - The time to save a large world when Windows stops.
 - A Quick Tunnel for TCP.
