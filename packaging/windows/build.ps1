@@ -1,7 +1,7 @@
 #Requires -Version 7.4
 <#
 .SYNOPSIS
-Builds the program and the .msi for Windows. rc.yml and release.yml use this script.
+Builds the programs and the .msi for Windows. rc.yml and release.yml use this script.
 
 .DESCRIPTION
 The script writes dist\gsm-VERSION-x86_64.msi. VERSION is the version in the root Cargo.toml.
@@ -22,7 +22,7 @@ $version = ($metadata.packages | Where-Object name -EQ 'gsm-cli').version
 # Windows Installer accepts only the three numbers.
 $installerVersion = $version -replace '-rc$', ''
 
-# `cargo auditable` writes the list of dependencies into the program (ADR 0010).
+# `cargo auditable` writes the list of dependencies into each program (ADR 0010).
 $tools = (New-Item -ItemType Directory -Force "$repository/target/tools").FullName
 $archive = "$tools/cargo-auditable.zip"
 Invoke-WebRequest -OutFile $archive -Uri ('https://github.com/rust-secure-code/cargo-auditable/' +
@@ -34,7 +34,7 @@ if ($hash -ne 'c6c104a0f9d9ca84d907eff894a07ac8d21072fd30b243b989849548da46904f'
 Expand-Archive -Force $archive $tools
 $env:PATH = "$tools$([IO.Path]::PathSeparator)$env:PATH"
 
-cargo auditable build --release --locked --package gsm-cli --target $target
+cargo auditable build --release --locked --package gsm-cli --package gsmd --package gsm-launcher --target $target
 
 $dist = (New-Item -ItemType Directory -Force "$repository/dist").FullName
 $msi = "$dist/gsm-$version-x86_64.msi"
