@@ -3,7 +3,7 @@
 Windows Sandbox is a temporary, isolated Windows on your computer. It deletes everything when it closes.
 This test answers two questions about an `.msi`, before we publish it:
 
-- Does Smart App Control block the `.msi` or the program?
+- Does Smart App Control block the `.msi` or one of its programs?
 - Do the installation, the start, and the removal operate?
 
 > [!IMPORTANT]
@@ -58,11 +58,12 @@ In this test, the Sandbox has no network, no clipboard, and only read access to 
 The column "Smart App Control" shows the actual state during each test: `On`, `Evaluation`, or `Off`.
 `Evaluation` does not block a program. `Not known` means that Windows did not give the state.
 In this condition, only the result `BLOCKED` proves that Smart App Control was on.
+The test starts the programs `gsm`, `gsmd`, and `gsm-launcher`. The start of `gsmd` continues for ten seconds.
 
 | Result | Meaning |
 |---|---|
 | `OK` | The function operates |
-| `BLOCKED` | A Windows policy refused the `.msi` or the program |
+| `BLOCKED` | A Windows policy refused the `.msi` or this program |
 | `FAILED` | A different defect. The code or the message shows the cause. |
 | `NOT KNOWN` | The test did not run, or it proves nothing. This is not a correct result. |
 
