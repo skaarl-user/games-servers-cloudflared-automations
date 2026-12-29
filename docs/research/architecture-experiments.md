@@ -199,6 +199,7 @@ A fourth test on the same day used the corrected launcher and the virtual drive.
 These limits apply to the result:
 
 - Windows Sandbox had no internet access. Thus, the refused connection to the internet proves nothing.
+  The [third run of `rc.yml`](https://github.com/skaarl-user/games-servers-cloudflared-automations/actions/runs/52450531804) showed on Windows Server 2025 that these rules operate.
 - Without administrator rights, the attack on the keys was also not possible without isolation. This is the cause of the lower number.
 - Java cannot make a temporary file in its usual directory, and it reports that its directory is not writable. Minecraft operates without these functions.
 

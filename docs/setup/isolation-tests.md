@@ -109,7 +109,6 @@ The addresses, names, and hashes of the six downloads are in `test-isolation.ps1
 ## GitHub
 
 The job "Isolation tests on Windows" of `rc.yml` and `release.yml` uses the same script on Windows Server 2025. It also does the tests with and without administrator rights.
-All tests passed there on 2026-12-29.
 If this job fails, the workflow makes no draft release. See [builds](builds.md#workflows).
 
 ## Limits

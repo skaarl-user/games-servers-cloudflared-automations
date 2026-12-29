@@ -160,6 +160,9 @@ A stable release needs a check against the applicable ASVS chapters. Record each
 
 - An unsigned `.msi` and an unsigned helper with Smart App Control.
 - The restoration of the old version by Windows Installer after a failure.
+- On Windows 11: the connections of an isolated game server to the internet, because Windows Sandbox had no internet access.
+  On Windows Server 2025, the [isolation tests](../setup/isolation-tests.md) showed that the rules operate.
+- The Terraria server from a real Steam library.
 - The daemon and the command line on real Windows. The [server tests](../setup/builds.md#workflows) in `rc.yml` must show this before the first release.
 - The time to save a large world when Windows stops.
 - A Quick Tunnel for TCP.
