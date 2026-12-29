@@ -97,14 +97,20 @@ The server archive 1.4.6.2 refers to `Microsoft.Xna.Framework`, but it does not 
 
 ## Tests
 
-| Test | Result |
-|---|---|
-| Arch Linux container: `pacman -Si`, the installation, the search, and the start of all six packages | Correct |
-| Wine 9: the installers for Java 8, 17, 21, and 25 and for `cloudflared`, with our code | Correct. The software found and started each program. |
-| Wine 9: the installer of Tailscale | It fails with the code 1603. Wine is not Windows, so this shows nothing about Windows. |
-| The lists of Adoptium and Tailscale | Our code read the real data |
-| The list of `cloudflared` | Our code read a copy of its form only. The cloud environment cannot get the real list. |
-| `winget`, and all installers on real Windows | Not tested. Use the [installation tests](../setup/installation-tests.md). |
+| Computer | Test | Result |
+|---|---|---|
+| Arch Linux container | `pacman -Si`, the installation, the search, and the start of all six packages | Correct |
+| Windows Server 2025 on GitHub [12] | Java 8, 17, 21, and 25, `cloudflared`, and Tailscale. Each one with `winget` and with the direct download. | Correct. The software found and started each program. |
+| Windows Server 2025 on GitHub [12] | The versions, the names, and the checksums in the real lists of all publishers | Correct, also for the XNA Framework |
+| Windows Server 2025 on GitHub [12] | Change, move, or delete the verified file, rename its directory, and change a link to it | Windows refused each change. A changed link had no effect. |
+
+These parts are not tested:
+
+- The installation of the XNA Framework with our code, because a person must accept its license. Its location comes from the data in its installer.
+- `winget` on Windows 11, and in a language that is not English.
+- The answer **No** to the question for administrator rights.
+
+The [installation tests](../setup/installation-tests.md) in Windows Sandbox can show the first item.
 
 ## Errors in the screenshots
 
@@ -126,3 +132,4 @@ The server archive 1.4.6.2 refers to `Microsoft.Xna.Framework`, but it does not 
 9. [`cloudflared` README](https://github.com/cloudflare/cloudflared/blob/master/README.md), and [updates of `cloudflared`](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/update-cloudflared/)
 10. [Update Tailscale](https://tailscale.com/docs/features/client/update)
 11. [Tailscale on Windows with MSI](https://tailscale.com/docs/install/windows/msi)
+12. [`rc.yml` run of 2026-12-29](https://github.com/skaarl-user/games-servers-cloudflared-automations/actions/runs/52450531804), jobs "Installation tests on Windows" and "Isolation tests on Windows"
