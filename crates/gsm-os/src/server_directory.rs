@@ -427,8 +427,8 @@ mod tests {
     }
 
     #[cfg(unix)]
-    fn link_file(target: &Path, link: &Path) {
-        std::os::unix::fs::symlink(target, link).unwrap();
+    fn link_file(target: &Path, link: &Path) -> io::Result<()> {
+        std::os::unix::fs::symlink(target, link)
     }
 
     #[cfg(unix)]
@@ -437,16 +437,18 @@ mod tests {
     }
 
     #[cfg(windows)]
-    fn link_file(target: &Path, link: &Path) {
-        std::os::windows::fs::symlink_file(target, link).unwrap();
+    fn link_file(target: &Path, link: &Path) -> io::Result<()> {
+        std::os::windows::fs::symlink_file(target, link)
     }
 
     /// A junction. Each user can make it without administrator rights.
     #[cfg(windows)]
     fn link_directory(target: &Path, link: &Path) {
+        // For `cmd.exe`, the text after `/` is an option.
+        let paths = [link, target].map(|path| path.to_str().unwrap().replace('/', r"\"));
         let output = std::process::Command::new("cmd.exe")
             .args(["/d", "/c", "mklink", "/J"])
-            .args([link, target])
+            .args(paths)
             .output()
             .unwrap();
         assert!(output.status.success(), "{output:?}");
@@ -527,7 +529,16 @@ mod tests {
     #[test]
     fn does_not_follow_a_link_to_a_file() {
         let test = Test::new();
-        link_file(&test.secret(), &test.server().join("world/level.dat.link"));
+        let link = link_file(&test.secret(), &test.server().join("world/level.dat.link"));
+        // Windows permits such a link only to administrators. A game server never has their rights.
+        #[cfg(windows)]
+        if let Err(error) = &link
+            && error.raw_os_error() == Some(1314)
+        {
+            eprintln!("This user cannot make the link of this test: {error}");
+            return;
+        }
+        link.unwrap();
         assert!(test.visit().is_err());
         let directory = test.open();
         let path = Path::new("world/level.dat.link");

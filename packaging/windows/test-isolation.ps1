@@ -117,7 +117,11 @@ function Install-All {
   $steps = @(
     { Install-Package (Get-VerifiedFile @java) "INSTALLDIR=`"$directory\java`"" }
     { Install-Package (Get-VerifiedFile @xna) }
-    { Expand-Archive -Force (Get-VerifiedFile @terraria) "$directory\terraria" }
+    # Windows Sandbox could not load the module that contains `Expand-Archive`.
+    {
+      Add-Type -AssemblyName System.IO.Compression.FileSystem
+      [System.IO.Compression.ZipFile]::ExtractToDirectory((Get-VerifiedFile @terraria), "$directory\terraria")
+    }
   )
   foreach ($step in $steps) {
     try { & $step } catch {

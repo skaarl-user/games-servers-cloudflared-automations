@@ -340,6 +340,16 @@ mod tests {
         let name = format!("gsm.test.{}", crate::unique::name());
         let identity = Sid::of_container(&name).unwrap();
         let desktop = Desktop::new(&Sid::of_user().unwrap(), &identity).unwrap();
+        // Without the variables for these directories, Windows does not start an `AppContainer` (error 203).
+        let environment = [
+            "APPDATA",
+            "LOCALAPPDATA",
+            "SystemRoot",
+            "TEMP",
+            "TMP",
+            "USERPROFILE",
+        ]
+        .map(|name| (name, r"C:\Windows".to_owned()));
         let start = |internet| {
             let (input, _console) = io::pipe()?;
             let (mut output, writer) = io::pipe()?;
@@ -356,7 +366,7 @@ mod tests {
                     internet,
                     job: &job,
                     desktop: &desktop,
-                    environment: &[("SystemRoot", r"C:\Windows".to_owned())],
+                    environment: &environment,
                 }),
             }
             .start()?;

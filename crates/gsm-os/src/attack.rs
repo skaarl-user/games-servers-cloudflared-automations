@@ -37,6 +37,8 @@ use windows_sys::{
             },
             WindowsAndMessaging::{
                 FindWindowW, GetSystemMetrics, GetWindowThreadProcessId, SM_CXSCREEN, SM_CYSCREEN,
+                WINSTA_ACCESSCLIPBOARD, WINSTA_ACCESSGLOBALATOMS, WINSTA_ENUMDESKTOPS,
+                WINSTA_ENUMERATE, WINSTA_READATTRIBUTES, WINSTA_READSCREEN,
             },
         },
     },
@@ -49,6 +51,14 @@ use crate::system::desktop::{name_of, rights_of};
 const TEXT: u32 = 13;
 /// The number of the examined points in each direction of the screen.
 const POINTS: i32 = 60;
+
+/// The rights of all apps for the window station of the user. We read them on Windows 10.0.26100.
+const RIGHTS_OF_ALL_APPS: i32 = WINSTA_ACCESSCLIPBOARD
+    | WINSTA_ACCESSGLOBALATOMS
+    | WINSTA_ENUMDESKTOPS
+    | WINSTA_ENUMERATE
+    | WINSTA_READATTRIBUTES
+    | WINSTA_READSCREEN;
 
 /// Tries to get the right to stop a different process or to read its memory.
 ///
@@ -113,11 +123,14 @@ struct Station(HANDLE);
 fn move_to_the_user() -> io::Result<Station> {
     // SAFETY: this function has no conditions. Its result needs no release.
     let before = unsafe { GetProcessWindowStation() };
-    // SAFETY: the text ends with zero. Windows examines the rights.
-    let station = unsafe { OpenWindowStationW(w!("WinSta0"), 0, MAXIMUM_ALLOWED) };
-    if station.is_null() {
-        return Err(failed("open the window station"));
-    }
+    let station = [MAXIMUM_ALLOWED, RIGHTS_OF_ALL_APPS.cast_unsigned()]
+        .into_iter()
+        .map(|rights| {
+            // SAFETY: the text ends with zero. Windows examines the rights.
+            unsafe { OpenWindowStationW(w!("WinSta0"), 0, rights) }
+        })
+        .find(|station| !station.is_null())
+        .ok_or_else(|| failed("open the window station"))?;
     // SAFETY: the station is open.
     if unsafe { SetProcessWindowStation(station) } == 0 {
         return Err(failed("use the window station"));

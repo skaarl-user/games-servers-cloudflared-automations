@@ -314,11 +314,14 @@ pub(crate) async fn read_until(
     let read = tokio::task::spawn_blocking(move || {
         let mut lines = String::new();
         loop {
-            let start = lines.len();
-            if output.read_line(&mut lines).map_err(text)? == 0 {
+            // Programs of Windows write in the language of the user, and often not in UTF-8.
+            let mut line = Vec::new();
+            if output.read_until(b'\n', &mut line).map_err(text)? == 0 {
                 return Err(format!("the server stopped too early: {lines}"));
             }
-            if lines[start..].contains(expected) {
+            let line = String::from_utf8_lossy(&line);
+            lines.push_str(&line);
+            if line.contains(expected) {
                 return Ok((lines, output));
             }
         }

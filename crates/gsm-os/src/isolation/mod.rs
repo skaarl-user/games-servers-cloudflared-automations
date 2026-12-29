@@ -266,21 +266,23 @@ fn examine(launch: &Launch) -> Result<(), StartError> {
 async fn confirmed(output: PipeReader) -> Result<BufReader<PipeReader>, StartError> {
     let read = tokio::task::spawn_blocking(move || {
         let mut output = BufReader::new(output);
-        let mut line = String::new();
+        let mut line = Vec::new();
         output
             .by_ref()
             .take(MAX_REPORT_BYTES)
-            .read_line(&mut line)
+            .read_until(b'\n', &mut line)
             .and_then(|_| {
-                let report = serde_json::from_str(&line);
+                let report = serde_json::from_slice(&line);
                 if report.is_err() {
                     // The launcher did not start. This text is the error of the program that starts it.
                     output
                         .by_ref()
                         .take(MAX_REPORT_BYTES)
-                        .read_to_string(&mut line)?;
+                        .read_to_end(&mut line)?;
                 }
-                Ok((output, line, report))
+                // Programs of Windows write in the language of the user, and often not in UTF-8.
+                let text = String::from_utf8_lossy(&line).into_owned();
+                Ok((output, text, report))
             })
     });
     let (output, text, report) = tokio::time::timeout(CHECK_LIMIT, read)
@@ -378,5 +380,8 @@ mod tests {
         ] {
             assert!(report(text).await.is_err());
         }
+        // A message in the code page of a computer with the Portuguese language.
+        let error = report(b"Opera\xe7\xe3o inv\xe1lida\n").await.unwrap_err();
+        assert!(error.to_string().contains("Opera"), "{error}");
     }
 }
