@@ -53,6 +53,8 @@ pub(crate) struct Computer {
     pub(crate) software: Software,
     pub(crate) targets: Targets,
     process: Child,
+    #[cfg(windows)]
+    _key: gsm_os::attack::HeldKey,
 }
 
 impl Computer {
@@ -127,7 +129,16 @@ impl Computer {
             base,
             shared,
             process,
+            #[cfg(windows)]
+            _key: gsm_os::attack::HeldKey::press()?,
         })
+    }
+
+    /// Makes a normal directory of the user for the attacker without isolation.
+    pub(crate) fn control_directory(&self) -> io::Result<PathBuf> {
+        let path = self.base.join("control");
+        fs::create_dir_all(&path)?;
+        Ok(path)
     }
 
     /// Makes a new directory for a game server. It replaces the directory of an earlier test.

@@ -4,6 +4,7 @@
 //! - The other modules get only safe functions, which own each handle and each memory area.
 //! - The tests are in this module, and in the program `gsm-isolation-test` for the parts that need the isolation.
 
+pub(crate) mod desktop;
 mod identity;
 mod job;
 mod program;
@@ -22,6 +23,7 @@ use windows_sys::{
     core::BOOL,
 };
 
+pub(crate) use desktop::Desktop;
 pub(crate) use identity::{Sid, remove_container};
 pub(crate) use job::Job;
 pub(crate) use program::{Isolated, Process, Program};

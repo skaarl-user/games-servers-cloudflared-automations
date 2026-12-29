@@ -1,6 +1,7 @@
-//! The isolation on Windows: an `AppContainer` for each game server, and a job object.
+//! The isolation on Windows: an `AppContainer`, a job object, and a hidden desktop for each game server.
 //!
 //! An `AppContainer` can reach only the objects that permit its identity or all apps.
+//! The desktop of the user permits all apps. Thus, the job and the hidden desktop protect it.
 
 use std::{
     io,
@@ -15,7 +16,7 @@ use super::{Launch, MemoryLimit, Software, StartError, failed, installed_program
 use crate::{
     formats,
     relay::Relay,
-    system::{self, Isolated, Job, Program, Sid, rights},
+    system::{self, Desktop, Isolated, Job, Program, Sid, rights},
     unique,
 };
 
@@ -135,6 +136,9 @@ impl Isolation {
         output: io::PipeWriter,
     ) -> Result<Process, StartError> {
         let job = Job::new(launch.memory).map_err(failed("limit the game server"))?;
+        let desktop = Sid::of_user()
+            .and_then(|user| Desktop::new(&user, &self.identity))
+            .map_err(failed("make a hidden desktop"))?;
         let process = Program {
             path: &software.launcher,
             arguments: &[],
@@ -145,13 +149,18 @@ impl Isolation {
                 identity: &self.identity,
                 internet: launch.outgoing == Outgoing::Https,
                 job: &job,
+                desktop: &desktop,
                 environment: &environment(&launch.directory, |name| std::env::var(name).ok()),
             }),
         }
         .start()
         .map_err(failed("start the isolation"))?;
         Ok(Process {
-            inner: Arc::new((process, job)),
+            inner: Arc::new(Running {
+                process,
+                job,
+                _desktop: desktop,
+            }),
             end: None,
             code: None,
         })
@@ -178,12 +187,21 @@ fn environment(
         .collect()
 }
 
+/// The objects of a game server that operates.
+#[derive(Debug)]
+struct Running {
+    process: system::Process,
+    job: Job,
+    /// The game server connects to its desktop only when it loads the library for windows.
+    _desktop: Desktop,
+}
+
 /// The process that contains the game server.
 ///
 /// If the daemon drops this value, the game server continues until the console ends.
 #[derive(Debug)]
 pub struct Process {
-    inner: Arc<(system::Process, Job)>,
+    inner: Arc<Running>,
     /// A thread that waits for the end.
     end: Option<JoinHandle<io::Result<i32>>>,
     code: Option<i32>,
@@ -204,9 +222,9 @@ impl Process {
         let end = self.end.get_or_insert_with(|| {
             let inner = Arc::clone(&self.inner);
             tokio::task::spawn_blocking(move || {
-                let code = inner.0.wait()?;
+                let code = inner.process.wait()?;
                 // The launcher ended. It is possible that the game server ignored the stop command.
-                inner.1.stop()?;
+                inner.job.stop()?;
                 Ok(code)
             })
         });
@@ -225,6 +243,6 @@ impl Process {
     ///
     /// Returns the error of the operating system.
     pub fn stop_by_force(&mut self) -> io::Result<()> {
-        self.inner.1.stop()
+        self.inner.job.stop()
     }
 }

@@ -23,7 +23,7 @@ use windows_sys::Win32::{
     System::WindowsProgramming::PROCESS_CREATION_CHILD_PROCESS_RESTRICTED,
 };
 
-use super::{Job, Sid, identity::binary, successful, wide};
+use super::{Desktop, Job, Sid, identity::binary, successful, wide};
 use crate::formats;
 
 /// The right to connect to the internet: the capability `internetClient`.
@@ -55,6 +55,8 @@ pub(crate) struct Isolated<'a> {
     /// The program can connect to the internet.
     pub(crate) internet: bool,
     pub(crate) job: &'a Job,
+    /// The desktop of the program. Its other programs use the same desktop.
+    pub(crate) desktop: &'a Desktop,
     /// All environment variables. The program does not get the variables of the user.
     pub(crate) environment: &'a [(&'a str, String)],
 }
@@ -67,7 +69,6 @@ impl Program<'_> {
         let path = wide(path)?;
         let directory = wide(self.directory)?;
         let internet = binary(INTERNET)?;
-        // This list has one element. The structure contains its length only if the program gets the right.
         let mut capabilities = [SID_AND_ATTRIBUTES {
             Sid: internet.0,
             Attributes: ENABLED,
@@ -93,6 +94,7 @@ impl Program<'_> {
 
         let container;
         let jobs;
+        let mut desktop = None;
         let environment;
         // This value uses the other values. Rust drops it first, because it is the last one.
         let mut attributes;
@@ -101,13 +103,19 @@ impl Program<'_> {
             container = (
                 SECURITY_CAPABILITIES {
                     AppContainerSid: identity.0,
-                    Capabilities: capabilities.as_mut_ptr(),
+                    // Windows refuses a list that is empty but has an address (error 87).
+                    Capabilities: if isolation.internet {
+                        capabilities.as_mut_ptr()
+                    } else {
+                        ptr::null_mut()
+                    },
                     CapabilityCount: isolation.internet.into(),
                     Reserved: 0,
                 },
                 identity,
             );
             jobs = [isolation.job.handle().as_raw_handle()];
+            desktop = Some(wide(isolation.desktop.name())?);
             environment = Some(formats::environment(isolation.environment)?);
             attributes = Attributes::new(3)?;
             attributes.set(&Attribute::Container(&container.0))?;
@@ -124,6 +132,8 @@ impl Program<'_> {
         let start = STARTUPINFOEXW {
             StartupInfo: STARTUPINFOW {
                 cb: u32::try_from(size_of::<STARTUPINFOEXW>()).map_err(io::Error::other)?,
+                // Without a name, the program gets the desktop of its parent.
+                lpDesktop: desktop.as_mut().map_or(ptr::null_mut(), Vec::as_mut_ptr),
                 dwFlags: STARTF_USESTDHANDLES,
                 hStdInput: inherited[0],
                 hStdOutput: inherited[1],
@@ -322,6 +332,43 @@ mod tests {
         assert_eq!(process.wait().unwrap(), 7);
         assert!(text.contains("line: save-all"), "{text}");
         assert!(text.contains("other program: false"), "{text}");
+    }
+
+    /// The isolation test program examines the isolation. This test finds a failure of the start sooner.
+    #[test]
+    fn a_program_starts_in_the_isolation() {
+        let name = format!("gsm.test.{}", crate::unique::name());
+        let identity = Sid::of_container(&name).unwrap();
+        let desktop = Desktop::new(&Sid::of_user().unwrap(), &identity).unwrap();
+        let start = |internet| {
+            let (input, _console) = io::pipe()?;
+            let (mut output, writer) = io::pipe()?;
+            let job = Job::new(gsm_core::config::MemoryMib::try_from(512).unwrap())?;
+            let process = Program {
+                // All apps can read the programs of Windows.
+                path: Path::new(r"C:\Windows\System32\hostname.exe"),
+                arguments: &[],
+                directory: Path::new(r"C:\Windows"),
+                input: input.into(),
+                output: writer.into(),
+                isolation: Some(Isolated {
+                    identity: &identity,
+                    internet,
+                    job: &job,
+                    desktop: &desktop,
+                    environment: &[("SystemRoot", r"C:\Windows".to_owned())],
+                }),
+            }
+            .start()?;
+            let mut text = String::new();
+            output.read_to_string(&mut text)?;
+            Ok::<_, io::Error>((process.wait()?, text.trim().is_empty()))
+        };
+        let results = [false, true].map(start);
+        crate::system::remove_container(&name).unwrap();
+        for result in results {
+            assert_eq!(result.unwrap(), (0, false));
+        }
     }
 
     #[test]

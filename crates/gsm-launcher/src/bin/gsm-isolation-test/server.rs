@@ -37,14 +37,25 @@ const STOP_LIMIT: Duration = Duration::from_secs(5);
 const MEMORY_MIB: u32 = 512;
 
 pub(crate) async fn run(computer: &Computer, results: &mut Results) -> Result<(), String> {
+    #[cfg(windows)]
+    for fact in gsm_os::attack::facts() {
+        Results::note(&fact);
+    }
     Results::title("Without isolation: each action must be possible");
     let possible = without_isolation(computer)?;
     for (name, result) in &possible {
-        // These results depend on the network, on the clipboard, and on the rights of the user.
-        let can_fail = [names::INTERNET, names::CLIPBOARD, names::LOCAL_NETWORK];
+        // These results depend on the network, on the desktop, and on the rights of the user.
+        let can_fail = [
+            names::INTERNET,
+            names::LOCAL_NETWORK,
+            names::CLIPBOARD,
+            names::SCREEN,
+            names::KEYS,
+            names::WINDOW,
+        ];
         if result.is_err() && can_fail.contains(&name.as_str()) {
             Results::note(&format!(
-                "this computer cannot {name}, so the test has less value"
+                "this computer cannot {name}, so the test has less value: {result:?}"
             ));
         } else {
             results.add(name, result.clone().map(drop));
@@ -97,10 +108,14 @@ pub(crate) async fn run(computer: &Computer, results: &mut Results) -> Result<()
 fn prepare(computer: &Computer, name: &str) -> Result<PathBuf, String> {
     let name = server_name(name).map_err(text)?;
     let directory = computer.server_directory(&name).map_err(text)?;
+    put_attacker(&directory)?;
+    Ok(directory)
+}
+
+fn put_attacker(directory: &Path) -> Result<(), String> {
     let program = std::env::current_exe().map_err(text)?;
     fs::copy(program, directory.join(program_name())).map_err(text)?;
-    fs::write(directory.join(attack::SETTINGS), "").map_err(text)?;
-    Ok(directory)
+    fs::write(directory.join(attack::SETTINGS), "").map_err(text)
 }
 
 fn program_name() -> String {
@@ -152,7 +167,9 @@ pub(crate) async fn start(computer: &Computer, launch: &Launch) -> Result<GameSe
 }
 
 fn without_isolation(computer: &Computer) -> Result<Attacks, String> {
-    let directory = prepare(computer, "control")?;
+    // Windows gives fewer rights to a program in the directory of a game server, also without isolation.
+    let directory = computer.control_directory().map_err(text)?;
+    put_attacker(&directory)?;
     let output = Command::new(directory.join(program_name()))
         .args(arguments(computer, 0, Mode::Attack)?)
         .current_dir(&directory)
@@ -456,6 +473,15 @@ async fn by_force(computer: &Computer) -> Result<(), String> {
         .map_err(text)?
         .map_err(text)?;
     stopped(server.output).await
+}
+
+/// Some programs put each program that they start into a job. The isolation needs a job of its own in this job.
+///
+/// This test changes the test program itself. Thus, it must be the last one.
+#[cfg(windows)]
+pub(crate) async fn in_a_job(computer: &Computer) -> Result<(), String> {
+    gsm_os::attack::enter_job().map_err(text)?;
+    daemon_ends(computer).await
 }
 
 /// The output ends only when all programs in the isolation ended.

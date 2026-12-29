@@ -1,6 +1,7 @@
 //! The rights of files, directories, and pipes.
 
 use std::{
+    ffi::c_void,
     io,
     os::windows::io::{AsHandle, AsRawHandle},
     path::Path,
@@ -14,16 +15,17 @@ use windows_sys::Win32::Security::{
         GetSecurityInfo, SDDL_REVISION_1, SE_FILE_OBJECT, SE_KERNEL_OBJECT, SetNamedSecurityInfoW,
     },
     DACL_SECURITY_INFORMATION, GetSecurityDescriptorDacl, GetSecurityDescriptorSacl,
-    LABEL_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION,
+    LABEL_SECURITY_INFORMATION, OBJECT_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION,
+    PROTECTED_DACL_SECURITY_INFORMATION,
 };
 
 use super::{LocalMemory, Sid, no_error, successful, wide};
 
-/// Replaces the rights of a file or a directory. The new files in a directory get the same rights.
-///
-/// Do not use it for a directory that a game server can change. It could contain a link to a different directory.
-pub(crate) fn replace(path: &Path, rights: &str) -> io::Result<()> {
-    let path = wide(path)?;
+/// Rights in the form that the Windows functions read (a security descriptor).
+pub(super) type Descriptor = LocalMemory<c_void>;
+
+/// Changes the text of rights into its binary form.
+pub(super) fn binary(rights: &str) -> io::Result<Descriptor> {
     let text = wide(rights)?;
     let mut descriptor = LocalMemory::empty();
     // SAFETY: the text ends with zero. The function writes a new pointer into `descriptor`. The size is optional.
@@ -35,6 +37,32 @@ pub(crate) fn replace(path: &Path, rights: &str) -> io::Result<()> {
             ptr::null_mut(),
         )
     })?;
+    Ok(descriptor)
+}
+
+/// Changes these parts of binary rights into text.
+pub(super) fn text(rights: &Descriptor, parts: OBJECT_SECURITY_INFORMATION) -> io::Result<String> {
+    let mut text = LocalMemory::empty();
+    // SAFETY: a Windows function made `rights`, or its pointer is null and this function returns an error.
+    // The function writes a new pointer into `text`. The length is optional.
+    successful(unsafe {
+        ConvertSecurityDescriptorToStringSecurityDescriptorW(
+            rights.0,
+            SDDL_REVISION_1,
+            parts,
+            &raw mut text.0,
+            ptr::null_mut(),
+        )
+    })?;
+    text.text()
+}
+
+/// Replaces the rights of a file or a directory. The new files in a directory get the same rights.
+///
+/// Do not use it for a directory that a game server can change. It could contain a link to a different directory.
+pub(crate) fn replace(path: &Path, rights: &str) -> io::Result<()> {
+    let path = wide(path)?;
+    let descriptor = binary(rights)?;
     let (mut has_entries, mut has_label, mut default) = (0, 0, 0);
     let (mut entries, mut label) = (ptr::null_mut(), ptr::null_mut());
     // SAFETY: `descriptor` is valid, and the other pointers are places for the results.
@@ -96,18 +124,7 @@ pub(crate) fn read(path: &Path) -> io::Result<String> {
             &raw mut descriptor.0,
         )
     })?;
-    let mut text = LocalMemory::empty();
-    // SAFETY: `descriptor` is valid. The function writes a new pointer into `text`. The length is optional.
-    successful(unsafe {
-        ConvertSecurityDescriptorToStringSecurityDescriptorW(
-            descriptor.0,
-            SDDL_REVISION_1,
-            DACL_SECURITY_INFORMATION,
-            &raw mut text.0,
-            ptr::null_mut(),
-        )
-    })?;
-    text.text()
+    text(&descriptor, DACL_SECURITY_INFORMATION)
 }
 
 /// Makes sure that this user is the owner of a pipe. A different user cannot make such a pipe.

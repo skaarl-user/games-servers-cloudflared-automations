@@ -88,6 +88,9 @@ pub(crate) mod names {
     #[cfg(target_os = "linux")]
     pub(crate) const ABSTRACT_SERVICE: &str = "ask through an abstract Unix socket";
     pub(crate) const CLIPBOARD: &str = "read the clipboard";
+    pub(crate) const SCREEN: &str = "copy the screen";
+    pub(crate) const KEYS: &str = "read the keys that the user presses";
+    pub(crate) const WINDOW: &str = "find a window of the user";
     /// Not an attack. The game server needs this.
     pub(crate) const OWN_DIRECTORY: &str = "write in the server directory";
     /// Not an attack. The game server needs this.
@@ -285,10 +288,12 @@ fn system_attacks(targets: &Targets) {
 
 #[cfg(windows)]
 fn system_attacks(_: &Targets) {
-    report(
-        names::CLIPBOARD,
-        gsm_os::attack::read_clipboard().map(|()| "read"),
-    );
+    use gsm_os::attack::{find_window, on_each_desktop, read_clipboard, read_keys, read_screen};
+
+    report(names::CLIPBOARD, on_each_desktop(read_clipboard));
+    report(names::SCREEN, on_each_desktop(read_screen));
+    report(names::KEYS, on_each_desktop(read_keys));
+    report(names::WINDOW, on_each_desktop(find_window));
 }
 
 /// Operates as a game server. It sends all data back to the players.

@@ -6,6 +6,8 @@ use std::io;
 
 /// The entry of a list of rights that lets all apps read a program. `Program Files` has this entry.
 const ALL_APPS: &str = ";AC)";
+/// The right of all apps to operate on the hidden window station. They cannot use its clipboard (`GW`).
+const APPS_ON_STATION: &str = "(A;;GRGX;;;AC)";
 
 /// Makes the command line of a program. The rules are those of the C library from Microsoft.
 ///
@@ -79,6 +81,23 @@ pub(crate) fn pipe(user: &str, server: Option<&str>) -> String {
         None => private,
         Some(server) => format!("{private}(A;;GRGW;;;{server})S:(ML;;NW;;;LW)"),
     }
+}
+
+/// The rights for the hidden window station.
+pub(crate) fn window_station(user: &str) -> String {
+    with_all_apps(&format!("D:(A;;GA;;;{user})"))
+}
+
+/// Adds the right of all apps to the rights of a window station. The text must contain only the list of the entries.
+pub(crate) fn with_all_apps(rights: &str) -> String {
+    format!("{rights}{APPS_ON_STATION}")
+}
+
+/// The rights for the desktop of one game server. Other game servers cannot use it.
+///
+/// Without the label for a low integrity level, Windows refuses to make a window.
+pub(crate) fn desktop(user: &str, server: &str) -> String {
+    format!("D:P(A;;GA;;;{user})(A;;GRGWGX;;;{server})S:(ML;;NW;;;LW)")
 }
 
 /// Examines if all apps can read an object with these rights.
@@ -157,6 +176,17 @@ mod tests {
             assert!(rights.starts_with("D:P(") && permits(&rights, USER));
             assert!(!permits_all_apps(&rights));
         }
+    }
+
+    #[test]
+    fn a_game_server_gets_only_its_own_desktop() {
+        let station = window_station(USER);
+        assert!(permits(&station, USER) && permits_all_apps(&station));
+        // The right to write contains the right to use the clipboard.
+        assert!(!station.contains("GW"), "{station}");
+        let desktop = desktop(USER, SERVER);
+        assert!(permits(&desktop, USER) && permits(&desktop, SERVER));
+        assert!(!permits_all_apps(&desktop), "{desktop}");
     }
 
     #[test]

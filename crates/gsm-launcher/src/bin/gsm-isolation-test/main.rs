@@ -74,5 +74,10 @@ async fn run(options: &Options, results: &mut Results) -> Result<(), String> {
     {
         results.add("the test of Terraria operates", Err(error));
     }
+    #[cfg(windows)]
+    results.add(
+        "a server starts also if a different program limits the daemon with a job",
+        server::in_a_job(&computer).await,
+    );
     Ok(())
 }

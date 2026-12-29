@@ -14,7 +14,12 @@ use windows_sys::Win32::{
         JobObjects::{
             CreateJobObjectW, JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION,
             JOB_OBJECT_LIMIT_JOB_MEMORY, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-            JOBOBJECT_BASIC_LIMIT_INFORMATION, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+            JOB_OBJECT_UILIMIT_DESKTOP, JOB_OBJECT_UILIMIT_DISPLAYSETTINGS,
+            JOB_OBJECT_UILIMIT_EXITWINDOWS, JOB_OBJECT_UILIMIT_GLOBALATOMS,
+            JOB_OBJECT_UILIMIT_HANDLES, JOB_OBJECT_UILIMIT_READCLIPBOARD,
+            JOB_OBJECT_UILIMIT_SYSTEMPARAMETERS, JOB_OBJECT_UILIMIT_WRITECLIPBOARD,
+            JOBOBJECT_BASIC_LIMIT_INFORMATION, JOBOBJECT_BASIC_UI_RESTRICTIONS,
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectBasicUIRestrictions,
             JobObjectExtendedLimitInformation, SetInformationJobObject, TerminateJobObject,
         },
         Threading::GetCurrentProcess,
@@ -27,12 +32,24 @@ const BYTES_PER_MIB: usize = 1024 * 1024;
 /// The exit code of a game server that the software stops by force.
 const STOPPED: u32 = 1;
 
+/// The limits for the clipboard, the windows, and the settings of the user. A game server needs none of them.
+///
+/// These limits also apply if the game server finds a way to the desktop of the user.
+const DESKTOP_LIMITS: u32 = JOB_OBJECT_UILIMIT_DESKTOP
+    | JOB_OBJECT_UILIMIT_DISPLAYSETTINGS
+    | JOB_OBJECT_UILIMIT_EXITWINDOWS
+    | JOB_OBJECT_UILIMIT_GLOBALATOMS
+    | JOB_OBJECT_UILIMIT_HANDLES
+    | JOB_OBJECT_UILIMIT_READCLIPBOARD
+    | JOB_OBJECT_UILIMIT_SYSTEMPARAMETERS
+    | JOB_OBJECT_UILIMIT_WRITECLIPBOARD;
+
 /// A job object. Windows stops all its processes when no program has an open handle to it.
 #[derive(Debug)]
 pub(crate) struct Job(OwnedHandle);
 
 impl Job {
-    /// Makes a job that limits the memory of all its processes together.
+    /// Makes a job that limits the memory of all its processes together. They also cannot use the desktop of the user.
     pub(crate) fn new(memory: MemoryMib) -> io::Result<Self> {
         // SAFETY: the two pointers can be null. The job then has the default rights and no name.
         let handle = unsafe { CreateJobObjectW(ptr::null(), ptr::null()) };
@@ -61,6 +78,19 @@ impl Job {
             SetInformationJobObject(
                 job.0.as_raw_handle(),
                 JobObjectExtendedLimitInformation,
+                (&raw const limits).cast(),
+                size,
+            )
+        })?;
+        let limits = JOBOBJECT_BASIC_UI_RESTRICTIONS {
+            UIRestrictionsClass: DESKTOP_LIMITS,
+        };
+        let size = u32::try_from(size_of_val(&limits)).map_err(io::Error::other)?;
+        // SAFETY: the job is open. `limits` has the type of this information class, and `size` is its size.
+        successful(unsafe {
+            SetInformationJobObject(
+                job.0.as_raw_handle(),
+                JobObjectBasicUIRestrictions,
                 (&raw const limits).cast(),
                 size,
             )

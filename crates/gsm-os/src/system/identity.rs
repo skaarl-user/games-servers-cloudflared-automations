@@ -101,6 +101,12 @@ impl Sid {
         unsafe { Self::from_binary(sid.0) }
     }
 
+    /// The identity of a container that does not exist.
+    #[cfg(test)]
+    pub(super) fn of_test() -> Self {
+        Self("S-1-15-2-1-2-3-4-5-6-7".to_owned())
+    }
+
     /// Changes a binary identity into text.
     ///
     /// # Safety
