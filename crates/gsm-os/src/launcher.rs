@@ -3,10 +3,13 @@
 //! The launcher has no more rights than the game server. Thus, a defect in the launcher does not open the isolation.
 
 use std::{
-    io::{self, BufRead, PipeWriter, Read, Write},
+    borrow::Cow,
+    io::{self, BufRead, PipeWriter, Write},
     sync::{Arc, Mutex, PoisonError},
     time::Duration,
 };
+
+use gsm_core::game::ConsoleEncoding;
 
 use crate::{
     isolation::{
@@ -18,8 +21,6 @@ use crate::{
 
 /// The maximum size of the task.
 const MAX_TASK_BYTES: u64 = 1024 * 1024;
-/// The size of the parts that [`Console::copy_from`] carries.
-const BUFFER_BYTES: usize = 4096;
 
 /// The task that the daemon gives to the launcher.
 #[derive(Debug)]
@@ -87,6 +88,7 @@ impl Ready {
         let (input, console) = io::pipe()?;
         let console = Console {
             input: Arc::new(Mutex::new(console)),
+            encoding: self.0.console_encoding,
             stop_command: format!("{}\n", self.0.stop.command.as_str()),
             time_limit: self.0.stop.time_limit,
         };
@@ -190,24 +192,21 @@ impl Server {
 #[derive(Debug, Clone)]
 pub struct Console {
     input: Arc<Mutex<PipeWriter>>,
+    encoding: ConsoleEncoding,
     stop_command: String,
     time_limit: Duration,
 }
 
 impl Console {
     /// Sends all commands of the daemon to the game server. It ends when the daemon ends its input.
-    pub fn copy_from(&self, mut daemon: impl Read) {
-        let mut buffer = [0; BUFFER_BYTES];
-        loop {
-            match daemon.read(&mut buffer) {
-                Ok(0) => break,
-                Ok(count) => {
-                    // An error shows that the game server closed its console. The daemon sees its end.
-                    let _ = self.write(&buffer[..count]);
-                }
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-                Err(_) => break,
-            }
+    pub fn copy_from(&self, mut daemon: impl BufRead) {
+        let mut command = Vec::new();
+        // Only complete lines have complete characters. Thus, the launcher can change their encoding.
+        // An incomplete last line would also change the stop command that follows it.
+        while daemon.read_until(b'\n', &mut command).is_ok() && command.ends_with(b"\n") {
+            // An error shows that the game server closed its console. The daemon sees its end.
+            let _ = self.write(&command);
+            command.clear();
         }
     }
 
@@ -219,21 +218,36 @@ impl Console {
         std::thread::sleep(self.time_limit);
     }
 
-    fn write(&self, bytes: &[u8]) -> io::Result<()> {
+    fn write(&self, command: &[u8]) -> io::Result<()> {
+        let command = encode(command, self.encoding);
         let mut input = self.input.lock().unwrap_or_else(PoisonError::into_inner);
-        input.write_all(bytes)?;
+        input.write_all(&command)?;
         input.flush()
+    }
+}
+
+/// Changes a UTF-8 command to the encoding of the game server.
+fn encode(command: &[u8], encoding: ConsoleEncoding) -> Cow<'_, [u8]> {
+    match encoding {
+        ConsoleEncoding::Utf8 => command.into(),
+        ConsoleEncoding::Utf16 => String::from_utf8_lossy(command)
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect(),
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::io::Read;
+
     use super::*;
 
-    fn console() -> (Console, io::PipeReader) {
+    fn console(encoding: ConsoleEncoding) -> (Console, io::PipeReader) {
         let (reader, writer) = io::pipe().unwrap();
         let console = Console {
             input: Arc::new(Mutex::new(writer)),
+            encoding,
             stop_command: "stop\n".to_owned(),
             time_limit: Duration::ZERO,
         };
@@ -242,18 +256,34 @@ mod tests {
 
     #[test]
     fn sends_the_stop_command_after_the_last_command() {
-        let (console, mut reader) = console();
-        console.copy_from(&b"say hello\n"[..]);
+        let (console, mut reader) = console(ConsoleEncoding::Utf8);
+        console.copy_from("say olá\nlist\nsay incompl".as_bytes());
         console.stop_server();
         drop(console);
         let mut text = String::new();
         reader.read_to_string(&mut text).unwrap();
-        assert_eq!(text, "say hello\nstop\n");
+        assert_eq!(text, "say olá\nlist\nstop\n");
+    }
+
+    #[test]
+    fn sends_all_commands_in_the_encoding_of_the_server() {
+        let (console, mut reader) = console(ConsoleEncoding::Utf16);
+        // Each read gives one byte. Thus, the parts of `á` do not arrive together.
+        let daemon = io::BufReader::with_capacity(1, "say olá\n".as_bytes());
+        console.copy_from(daemon);
+        console.stop_server();
+        drop(console);
+        let mut bytes = Vec::new();
+        reader.read_to_end(&mut bytes).unwrap();
+        assert_eq!(bytes.len() % 2, 0);
+        let (units, _) = bytes.as_chunks::<2>();
+        let units: Vec<_> = units.iter().copied().map(u16::from_le_bytes).collect();
+        assert_eq!(String::from_utf16(&units).unwrap(), "say olá\nstop\n");
     }
 
     #[test]
     fn a_closed_console_does_not_stop_the_launcher() {
-        let (console, reader) = console();
+        let (console, reader) = console(ConsoleEncoding::Utf8);
         drop(reader);
         console.copy_from(&b"say hello\n"[..]);
         console.stop_server();

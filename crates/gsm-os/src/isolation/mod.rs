@@ -21,7 +21,7 @@ use std::{
 
 use gsm_core::{
     config::{MemoryMib, ServerName},
-    game::Outgoing,
+    game::{ConsoleEncoding, Outgoing},
     text::ConsoleLine,
 };
 use serde::{Deserialize, Serialize};
@@ -85,6 +85,10 @@ pub struct Launch {
     ///
     /// Java needs more memory than its heap. Thus, this limit must be larger than the heap.
     pub memory: MemoryMib,
+    /// The encoding in which the game server reads its console commands.
+    ///
+    /// [`GameServer::console`] always accepts UTF-8. The launcher changes the encoding.
+    pub console_encoding: ConsoleEncoding,
     /// How the launcher stops the game server when the daemon ends the console.
     pub stop: Stop,
 }
@@ -102,7 +106,7 @@ pub struct Stop {
 /// A game server that operates in isolation.
 #[derive(Debug)]
 pub struct GameServer {
-    /// Sends commands to the console. If the daemon closes it, the launcher stops the game server.
+    /// Sends commands to the console, one UTF-8 line for each command. If the daemon closes it, the launcher stops the game server.
     pub console: PipeWriter,
     /// The output of the game server. It is hostile data.
     pub output: BufReader<PipeReader>,
@@ -207,6 +211,7 @@ pub async fn start(software: &Software, launch: &Launch) -> Result<GameServer, S
         readable: launch.readable.clone(),
         port: launch.port,
         outgoing: launch.outgoing,
+        console_encoding: launch.console_encoding,
         stop: launch.stop.clone(),
     };
     let mut plan = serde_json::to_vec(&plan)
@@ -328,6 +333,7 @@ mod tests {
             port: 7777,
             outgoing: Outgoing::None,
             memory: MemoryMib::try_from(2048).unwrap(),
+            console_encoding: ConsoleEncoding::Utf8,
             stop: Stop {
                 command: "exit".parse().unwrap(),
                 time_limit: Duration::from_secs(5),

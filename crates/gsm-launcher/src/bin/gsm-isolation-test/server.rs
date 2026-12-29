@@ -9,7 +9,10 @@ use std::{
     time::Duration,
 };
 
-use gsm_core::{config::MemoryMib, game::Outgoing};
+use gsm_core::{
+    config::MemoryMib,
+    game::{ConsoleEncoding, Outgoing},
+};
 use gsm_os::{
     isolation::{self, GameServer, Launch, MemoryLimit, Software, StartError, Stop},
     relay::Limits,
@@ -145,6 +148,7 @@ fn launch(computer: &Computer, name: &str, mode: Mode) -> Result<Launch, String>
         port,
         outgoing: Outgoing::None,
         memory: MemoryMib::try_from(MEMORY_MIB)?,
+        console_encoding: ConsoleEncoding::Utf8,
         stop: Stop {
             command: "exit".parse()?,
             time_limit: STOP_LIMIT,

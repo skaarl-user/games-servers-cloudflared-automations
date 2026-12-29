@@ -29,7 +29,7 @@ fn run(ready: Ready) -> io::Result<i32> {
     let server = ready.start_server()?;
     let console = server.console();
     thread::spawn(move || {
-        console.copy_from(io::stdin());
+        console.copy_from(io::stdin().lock());
         // The daemon ended the console, or it stopped. A game server without a daemon is without control.
         stop(&console);
     });

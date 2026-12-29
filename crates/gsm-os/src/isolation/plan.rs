@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use gsm_core::game::Outgoing;
+use gsm_core::game::{ConsoleEncoding, Outgoing};
 use serde::{Deserialize, Serialize};
 
 use super::Stop;
@@ -29,6 +29,8 @@ pub(crate) struct Plan {
     pub(crate) port: u16,
     /// The outgoing connections.
     pub(crate) outgoing: Outgoing,
+    /// The encoding of the console commands.
+    pub(crate) console_encoding: ConsoleEncoding,
     /// How to stop the game server.
     pub(crate) stop: Stop,
 }

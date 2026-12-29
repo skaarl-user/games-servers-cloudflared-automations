@@ -10,6 +10,8 @@ access = "password"
 runtime = "xna"
 program = "TerrariaServer.exe"
 args = ["-config", "manager-config.txt", "-ip", "127.0.0.1", "-noupnp"]
+# Only the version for Windows reads its commands in UTF-16.
+console_encoding = "utf-16"
 
 [start.linux]
 runtime = "none"

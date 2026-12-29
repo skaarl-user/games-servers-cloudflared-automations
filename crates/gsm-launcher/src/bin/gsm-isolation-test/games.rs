@@ -8,7 +8,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use gsm_core::{config::MemoryMib, game::Outgoing};
+use gsm_core::{
+    config::MemoryMib,
+    game::{ConsoleEncoding, Outgoing},
+};
 use gsm_os::{
     isolation::{Launch, Stop},
     relay::{Limits, Relay},
@@ -73,6 +76,7 @@ pub(crate) async fn java(
             port,
             outgoing: Outgoing::Https,
             memory: MemoryMib::try_from(1024)?,
+            console_encoding: ConsoleEncoding::Utf8,
             stop: Stop {
                 command: "exit".parse()?,
                 time_limit: STOP_LIMIT,
@@ -137,7 +141,7 @@ async fn operate(computer: &Computer, launch: &Launch, found: &mut Found) -> Res
     server.console.write_all(b"exit\n").map_err(text)?;
     let code = timeout(STOP_LIMIT, server.process.wait())
         .await
-        .map_err(text)?;
+        .map_err(|_| "the server does not obey the stop command")?;
     expect(code.map_err(text)? == 0, "the exit code is not 0")?;
     let world = fs::read_to_string(launch.directory.join(attack::WORLD)).map_err(text)?;
     expect(world == "saved", "the world is not correct")
@@ -185,6 +189,11 @@ pub(crate) async fn terraria(
         port,
         outgoing: Outgoing::None,
         memory: MemoryMib::try_from(2048)?,
+        console_encoding: if cfg!(windows) {
+            ConsoleEncoding::Utf16
+        } else {
+            ConsoleEncoding::Utf8
+        },
         stop: Stop {
             command: "exit".parse()?,
             time_limit: STOP_LIMIT,
@@ -228,7 +237,7 @@ async fn play(computer: &Computer, launch: &Launch, world: &Path) -> Result<(), 
         server.console.write_all(b"exit\n").map_err(text)?;
         let code = timeout(STOP_LIMIT, server.process.wait())
             .await
-            .map_err(text)?;
+            .map_err(|_| "the server does not obey the stop command")?;
         expect(code.map_err(text)? == 0, "the exit code is not 0")?;
         let saved = fs::metadata(world)
             .and_then(|file| file.modified())
@@ -262,7 +271,9 @@ async fn greet(relay: Relay) -> Result<Vec<u8>, String> {
         answer.truncate(size);
         Ok::<_, io::Error>(answer)
     };
-    let answer = timeout(STOP_LIMIT, exchange).await.map_err(text)?;
+    let answer = timeout(STOP_LIMIT, exchange)
+        .await
+        .map_err(|_| "the server does not answer the player")?;
     serve.abort();
     answer.map_err(text)
 }
