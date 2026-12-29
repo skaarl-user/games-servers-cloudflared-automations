@@ -12,6 +12,7 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Authenticode signature | A signature that tells Windows the publisher of a program. |
 | Backup | A `.zip` file with a copy of the world of one game server. |
 | Checksum | The hash that a publisher supplies for a file. The software compares it with the hash of the download. |
+| Console | The input and the output of a game server. The software sends commands to it. |
 | Core | The Rust library that manages game servers. It does not depend on the GUI. |
 | Daemon | The program `gsmd`. It operates in the background and owns the game servers. |
 | Default | A value in the program. The software uses it when no override file replaces it. |
@@ -57,6 +58,8 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Root | The metadata file that lists the permitted release keys. |
 | Ruleset | A named list of GitHub rules for branches or tags. |
 | Server Manager only | The mode without a network add-on. The software hides all network functions. |
+| Setting | A value that the user can change. A game definition lists the settings of its game. |
+| Server test | A test that installs the `.msi`, and uses the real game servers from the command line. |
 | Session pull request | The pull request from `develop` into `main` for one session. |
 | Session | A group of threads that ends with one merge into `main`. |
 | SBOM | Software bill of materials. A list of all the components in a program. |
