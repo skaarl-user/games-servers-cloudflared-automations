@@ -220,10 +220,24 @@ fn attributes(rights: &rights::Descriptor) -> io::Result<SECURITY_ATTRIBUTES> {
 mod tests {
     use super::*;
 
+    /// This identity in the form that Windows writes into the text of rights.
+    ///
+    /// Windows gives a short name to some identities. The first administrator of a computer is `LA`, for example.
+    fn in_rights(identity: &str) -> String {
+        let rights = rights::binary(&format!("D:(A;;GA;;;{identity})")).unwrap();
+        let text = rights::text(&rights, DACL_SECURITY_INFORMATION).unwrap();
+        let (_, identity) = text.trim_end_matches(')').rsplit_once(';').unwrap();
+        identity.to_owned()
+    }
+
     /// All tests are in one function, because a session has only one hidden station.
     #[test]
     fn a_server_gets_its_own_desktop() {
         let user = Sid::of_user().unwrap();
+        // The number 500 is the first administrator of the computer. The user can be this administrator.
+        let user_text = user.to_string();
+        let (computer, _) = user_text.rsplit_once('-').unwrap();
+        let administrator = format!("{computer}-500");
         let current = || {
             // SAFETY: this function has no conditions. Its result needs no release.
             unsafe { GetProcessWindowStation() }
@@ -231,12 +245,17 @@ mod tests {
         let before = current();
 
         // A different program made the station, and it did not think of apps.
-        let other = Station::open(&format!("D:(A;;GA;;;{user})")).unwrap();
+        let other = Station::open(&format!("D:(A;;GA;;;{user})(A;;GA;;;{administrator})")).unwrap();
         let server = Sid::of_test();
         let first = Desktop::new(&user, &server).unwrap();
         let rights = rights_of(other.handle(), DACL_SECURITY_INFORMATION).unwrap();
         assert!(formats::permits_all_apps(&rights), "{rights}");
-        assert!(formats::permits(&rights, &user.to_string()), "{rights}");
+        for identity in [&user_text, &administrator] {
+            assert!(
+                formats::permits(&rights, &in_rights(identity)),
+                "{identity}: {rights}"
+            );
+        }
 
         let second = Desktop::new(&user, &server).unwrap();
         assert_ne!(first.name(), second.name());

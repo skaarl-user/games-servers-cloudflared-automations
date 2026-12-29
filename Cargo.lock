@@ -482,6 +482,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "gsm-deps"
+version = "0.1.0-rc"
+dependencies = [
+ "gsm-core",
+ "gsm-net",
+ "gsm-os",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
 name = "gsm-games"
 version = "0.1.0-rc"
 dependencies = [

@@ -37,6 +37,7 @@ The update manifest does not exist yet. Session 8 or 9 adds its version to this 
 | Version check | Yes | Yes | See above |
 | Checks | No | Yes | The container build, `scripts/check.sh`, and the SBOM |
 | Isolation tests on Windows | Yes | Yes | The [isolation tests](isolation-tests.md) with Java 25, Java 8, and the servers of Minecraft and Terraria. `rc.yml` also does the unit tests of `gsm-os` and `gsm-games`. |
+| Installation tests on Windows | Yes | Yes | The [installation tests](installation-tests.md) with `winget` and with the installers of the publishers |
 | Windows build | Yes | Yes | The `.msi`, its installation, and its removal. `release.yml` also does all tests on Windows. |
 | Draft release | Yes | Yes | A GitHub attestation, `SHA256SUMS`, and the draft |
 

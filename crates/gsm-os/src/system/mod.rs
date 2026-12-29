@@ -6,6 +6,7 @@
 
 pub(crate) mod desktop;
 mod drive;
+mod final_path;
 mod identity;
 mod job;
 mod program;
@@ -27,6 +28,7 @@ use windows_sys::{
 
 pub(crate) use desktop::Desktop;
 pub(crate) use drive::VirtualDrive;
+pub use final_path::final_path;
 pub(crate) use identity::{Sid, remove_container};
 pub(crate) use job::Job;
 pub(crate) use program::{Isolated, Process, Program};

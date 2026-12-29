@@ -82,6 +82,8 @@ We assume that a stranger controls the game server and all files in its director
 | A local program changes the update files | Local program | The helper verifies its own copy in a protected directory ([0004](../adr/0004-windows-installation.md)) | None that we know |
 | A changed first `.msi` | GitHub | The direct link comes from the owner through a trusted channel | Our software is not there yet. An Authenticode signature would help. |
 | A changed program file | Local program | `Program Files` is protected. Each start verifies the files. | An attacker with administrator rights |
+| A changed installer of a dependency | Network, supplier | A published checksum. The address must be in the fixed location of the publisher ([0007](../adr/0007-network-add-ons.md#dependencies)). | An attacker who controls the account of the publisher. Windows then shows a different name in the signature, or none. |
+| A local program changes an installer after its check | Local program | The software keeps the verified file open, and Windows then refuses each change. The path contains no links. | The program can ask the user for administrator rights itself |
 | A changed build in GitHub Actions | GitHub | The script shows the commit and verifies the GitHub attestation. The owner examines the changes. | The build computer itself. See below. |
 
 **The build computer is the largest remaining risk.** The owner cannot see if GitHub built the files from the correct source code.

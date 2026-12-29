@@ -60,6 +60,9 @@ The thread that built `gsm-net` added these rules:
 | `piston-meta.mojang.com` | The version list of Minecraft |
 | `piston-data.mojang.com`, and `launcher.mojang.com` for old versions | Minecraft server |
 | `api.adoptium.net` and its download hosts | Java |
+| `api.github.com` | The version and the checksum of `cloudflared` |
+| `pkgs.tailscale.com` | Tailscale, only if the user selected this add-on |
+| `download.microsoft.com` | The XNA Framework |
 
 ## Effects
 

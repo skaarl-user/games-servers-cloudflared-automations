@@ -12,6 +12,7 @@ This page is the index of the documentation. Add a line here when you add a docu
 | [`setup/builds.md`](setup/builds.md) | The version check, the workflows, and the early test of the `.msi` |
 | [`setup/sandbox-test.md`](setup/sandbox-test.md) | The local test of an `.msi` in Windows Sandbox, before we publish it |
 | [`setup/isolation-tests.md`](setup/isolation-tests.md) | The tests that try to break the isolation of a game server, on Linux and Windows |
+| [`setup/installation-tests.md`](setup/installation-tests.md) | The tests that install the real dependencies, in Windows Sandbox and on GitHub |
 | [`research/`](research/README.md) | Facts and open items for later sessions |
 | [`adr/`](adr/README.md) | The architecture decision records (ADRs) and their template |
 | [`security/yubikey.md`](security/yubikey.md) | The YubiKey procedure |

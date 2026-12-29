@@ -65,6 +65,13 @@ The crate `gsm-deps` finds the installation methods for `cloudflared`, Tailscale
 - For a direct download, verify the publisher signature or the published checksum. If the check fails, stop.
 - Never install a package manager.
 
+The thread that built `gsm-deps` added these rules. The facts are in [the research](../research/dependency-installation.md).
+
+- On Windows, offer `winget` and the Windows Installer file of the publisher. Do not offer Chocolatey, Scoop, or Docker.
+- Keep the verified file open until the installation ends. Thus, no local program can change it after the check.
+- Windows Installer asks for administrator rights. Our software never has them, and it never accepts a license for the user.
+- Look for a dependency only in the protected directory that its installer uses. Do not search in `PATH`.
+
 ## Effects
 
 - A Minecraft or Terraria player must install a program for Cloudflared and for Tailscale.

@@ -14,4 +14,5 @@ It uses the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 - The installation of the server files from Mojang and from the Steam library, with a check of each file.
 - The backups of the worlds, and their restoration.
 - A correction for the security defect Log4Shell in Minecraft 1.7.2 to 1.18.1.
+- The installation methods for Java, the XNA Framework, `cloudflared`, and Tailscale. No command uses them yet.
 - An early test installer for Windows. It contains only the program `gsm`.

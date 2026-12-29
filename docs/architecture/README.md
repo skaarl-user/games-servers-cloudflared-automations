@@ -39,7 +39,7 @@ flowchart TD
 | `gsm-os` | Library | Processes, isolation, private files, directories, and the local protocol. The only crate with `unsafe` code. | `interprocess`, `landlock`, `rustix`, `windows-sys` |
 | `gsm-net` | Library | The HTTP client, the Quad9 resolver, and verified downloads | `reqwest`, `hickory-proto` |
 | `gsm-update` | Library | TUF, the selection of an update, and the check of installed files. It has no network code. | `tough` |
-| `gsm-deps` | Library | Finds and starts the installation methods for Java, the XNA Framework, and the add-on programs | None |
+| `gsm-deps` | Library | Finds and starts the installation methods for Java, the XNA Framework, and the add-on programs | `serde_json`, `tokio` |
 | `gsm-games` | Library | The game definitions, the sources of the server files, and the backups | `zip` |
 | `gsm-addons` | Library | The five add-ons | `igd-next` |
 | `gsmd` | Program | Connects the libraries and owns the game servers | `tokio` |
