@@ -20,6 +20,7 @@ After each installation, the test finds the program and starts it.
 2. Get the kit from Claude. It is one `.zip` file with a block of PowerShell commands.
 3. Paste the block into a usual PowerShell window. It verifies the kit, and extracts it to `C:\gsm-installation`.
    Then it downloads the seven installers and verifies their checksums. It does not start them on your computer.
+   It also asks `winget` for the versions of the packages. This changes nothing on your computer.
 4. The block opens `gsm-installation.wsb`. The Sandbox starts, and the test starts automatically.
 5. If Windows asks for approval in the Sandbox, select **Yes**.
 6. The last installer is the XNA Framework. It shows its license, because our software never accepts a license for you.
@@ -34,6 +35,7 @@ After each installation, the test finds the program and starts it.
 | `gsm-deps-tests.exe`, `gsm-os-tests.exe` | The command below makes them with different names |
 | `gsm-installation.wsb`, `installation-in-sandbox.ps1` | [`packaging/windows/sandbox/`](../../packaging/windows/sandbox) |
 | `installers\checksums.txt` | One line for each installer: the SHA-256 hash, two spaces, and the name. The order is in `installation_test.rs`. |
+| `sources.txt` | One line for each installer: the SHA-256 hash and the address of the publisher. The PowerShell block reads it. |
 | `results` | An empty directory |
 
 ```sh

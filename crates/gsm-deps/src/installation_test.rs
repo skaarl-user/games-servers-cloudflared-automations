@@ -88,6 +88,7 @@ async fn installs_from_files() {
     let checksums = fs::read_to_string(directory.join("checksums.txt")).unwrap();
     assert_eq!(checksums.lines().count(), DEPENDENCIES.len());
     let windows = PathBuf::from(env::var_os("SystemRoot").unwrap());
+    let mut failures = Vec::new();
     for ((dependency, arguments), line) in DEPENDENCIES.into_iter().zip(checksums.lines()) {
         let (checksum, name) = line.split_once("  ").unwrap();
         println!("{dependency:?} from {name}");
@@ -95,7 +96,11 @@ async fn installs_from_files() {
         let checksum = Checksum::sha256(checksum).unwrap();
         let package = packages::windows(dependency);
         let result = windows_installer::install(&windows, &file, checksum, &package).await;
-        result.unwrap();
-        start(&computer.find(dependency).unwrap().unwrap(), arguments);
+        match (result, computer.find(dependency)) {
+            (Ok(()), Ok(Some(program))) => start(&program, arguments),
+            failure => failures.push((dependency, failure)),
+        }
     }
+    // One run then shows all failures. A person must do each run.
+    assert!(failures.is_empty(), "{failures:#?}");
 }
