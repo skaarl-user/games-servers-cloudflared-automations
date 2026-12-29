@@ -1,4 +1,5 @@
 # Does the isolation tests in Windows Sandbox, and keeps the results in a file on the computer.
+# The test starts the real Minecraft server. Use it only if you accept its agreement: https://aka.ms/MinecraftEULA
 # gsm-isolation.wsb starts it. The steps are in docs/setup/isolation-tests.md.
 #
 # Smart App Control blocks programs without a signature, and it can be on in the Sandbox.
@@ -21,5 +22,5 @@ $prepare = {
 }
 & $prepare *>&1 | Tee-Object $results
 # Smart App Control also limits this PowerShell process. Thus, the tests need a new process.
-powershell.exe -ExecutionPolicy Bypass -File C:\kit\test-isolation.ps1 *>&1 | Tee-Object -Append $results
+powershell.exe -ExecutionPolicy Bypass -File C:\kit\test-isolation.ps1 -AcceptMinecraftEula *>&1 | Tee-Object -Append $results
 "Exit code: $LASTEXITCODE", 'END OF THE TEST' | Tee-Object -Append $results

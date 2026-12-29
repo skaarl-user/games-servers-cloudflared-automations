@@ -37,6 +37,7 @@ Only `outgoing`, `agreement`, and `files` can be absent.
 
 - The current directory is the directory of the server. Use only relative paths.
 - The source of the server files gives the version of Java.
+- On Windows, the daemon must start each game with the runtime `java` on a [virtual drive](../adr/0011-game-server-isolation.md#virtual-drive-for-java-on-windows).
 - The Terraria server for Windows reads its commands in UTF-16. The version for Linux reads UTF-8.
   With an incorrect encoding, the server ignores the stop command and does not save the world.
 - `{memory_mib}` is the memory setting of the user. Java needs more memory than its `-Xmx` value.

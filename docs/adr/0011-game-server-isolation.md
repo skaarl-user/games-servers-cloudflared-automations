@@ -103,6 +103,18 @@ The cause: Windows permits all apps to use the desktop, because an app must be a
 
 All game servers of one user share the hidden window station, but they have no right to its clipboard. Only an administrator can make more stations.
 
+### Virtual drive for Java on Windows
+
+Minecraft asks Java for the real path of its files. Java then reads the name of each parent folder, up to `C:\`.
+AppContainer refuses this. In our test, the function `Path.toRealPath` failed with the normal path.
+
+- Show the directory of each Java game server as the root of a virtual drive, for example `R:\`. The game server then sees no parent folder.
+- This is the same function as the command `subst`. It needs no administrator rights, and it does not change the isolation.
+- Windows keeps the letter when the daemon stops, because the game server must save the world. The next start uses the same letter again.
+- The user sees the drive while the game server operates. Windows has 26 letters, so approximately 20 Java servers can operate at the same time.
+
+Windows also does not tell an app the properties and the free space of its drive. Minecraft continues without this data.
+
 ### Rules for Linux
 
 - Refuse to start if the kernel does not have Landlock ABI version 6 (Linux 6.12). Use the functions of version 10 if they are available.
@@ -137,14 +149,15 @@ A test program does the actions of an attacker in the isolation. Each action mus
 - Use a link to make the daemon copy a file of the user.
 - On Windows: read the clipboard, copy the screen, read the keys that the user presses, and find a window of the user.
   The attacker tries this on its own desktop, and then on the desktop of the user.
+- On Windows: make a drive letter for the programs of the user. An attacker could replace the drive of a different game server.
 
 Then the real Minecraft and Terraria servers must start, accept a player, save the world, and stop.
 
 ### If a game does not operate in AppContainer
 
 - Do not release this game for Windows. Do not decrease the isolation.
-- Java 24 and later read the parent folders of their files at the start. AppContainer refuses this [6].
-- Test these corrections in this order: a virtual drive for Java and for the server, and a small Java agent.
+- Early versions of Java 24 and 25 read the parent folders of their files at the start [6]. Java 25.0.5.1 starts without a correction.
+- If the virtual drive is not sufficient for a game, test a small Java agent.
 - Do not use rights to list the parent folders. They need administrator rights for `C:\`, and they show the folder names of the user.
 - The reserve is a separate Windows account with more limits. It needs a new ADR and the approval of the owner.
 
@@ -157,7 +170,7 @@ Then the real Minecraft and Terraria servers must start, accept a player, save t
 - The Windows firewall rule is for `gsmd`, not for Java. The same rule is sufficient for each game.
 - `bubblewrap` is a necessary dependency of the Arch Linux package.
 - If a kernel does not permit `bubblewrap`, the software does not start a game server. It tells the user the cause.
-- The isolation adds one small program and 38 Windows functions to our source code. The first estimate was ten.
+- The isolation adds one small program and 40 Windows functions to our source code. The first estimate was ten.
 
 ### Remaining risks
 
@@ -175,9 +188,10 @@ Then the real Minecraft and Terraria servers must start, accept a player, save t
 The results are in [the experiments](../research/architecture-experiments.md#isolation-on-linux).
 
 - Linux: all attacks failed with the two layers. The real Terraria server operated without a network, and the relay carried its traffic.
-- Linux: the [isolation tests](../setup/isolation-tests.md) of the implementation pass, also with Java 25 and the real Terraria server.
+- Linux: the [isolation tests](../setup/isolation-tests.md) of the implementation pass, also with Java 25 and the real servers of Minecraft and Terraria.
 - Windows: all attacks in the test failed in Windows Sandbox. This includes the desktop of the user.
-  **Java and Terraria have no result on Windows yet.**
+- Windows: Java 25 and Terraria started in the isolation and accepted a player.
+  **The stop of Terraria and the real Minecraft server are not tested yet** after the last corrections.
 - Two other projects started Java in AppContainer on Windows 11 [6][8].
 - The isolation tests on Windows must pass before we write the code for the games.
 

@@ -113,7 +113,7 @@ The real Terraria server 1.4.6.2 for Linux operated in `bubblewrap` without a ne
 
 An earlier test started the same server and a Java 21 program with Landlock only. The two programs operated.
 
-We did not test the Minecraft server, because a person must accept its agreement first. We did not test Arch Linux.
+We did not test Arch Linux.
 
 ### The implementation
 
@@ -122,6 +122,7 @@ The program [`gsm-isolation-test`](../setup/isolation-tests.md) did the attacks 
 | Computer | Result |
 |---|---|
 | Linux 6.18, with Java 25 and the Terraria server | 77 of 77 tests passed |
+| The same computer on 2026-12-29, also with the Minecraft server 26.4.1 | 79 of 79 tests passed |
 | Linux 7.3 with `systemd` 262, in a virtual machine | 65 of 65 tests passed, with the memory limit and with the limit for UDP |
 | Docker container with Ubuntu 26.04 | 63 of 63 tests passed with the options in [development](../setup/development.md#use-the-container) |
 | Rootless Podman container with Ubuntu 26.04, with the network of the computer | 63 of 63 tests passed with the same options |
@@ -152,7 +153,7 @@ We corrected the two defects and did the tests again on the same day. All attack
 | The same attacks on the desktop of the user | Refused. Windows did not let the attacker open the window station `WinSta0`. |
 | The memory limit, the stop by force, the time limit, and the end of the daemon | Operate |
 | A start when the daemon is already in a job of a different program | Operates. The documentation of Microsoft says that such a job cannot have limits for the user interface [5]. |
-| Java and Terraria | No result yet |
+| Java and Terraria | See [below](#java-and-terraria-on-windows) |
 
 The usual user could not test the attack on the keys, because this attack was also not possible without isolation.
 
@@ -161,7 +162,31 @@ We also tried two stronger limits. We do not use them, because the attacks faile
 - A less privileged AppContainer (LPAC). The server could not open its local port with the rights of our test.
 - A token without the identity of the logon session. All tests gave the same results.
 
-Before this test, we started the programs with Wine, which has no AppContainer. The launcher found the hole and refused to start the game server.
+#### Java and Terraria on Windows
+
+A third test on the same day gave these results, with and without administrator rights:
+
+| Part | Result |
+|---|---|
+| Java 25.0.5.1 with the normal path of the server directory | It started, accepted a player, and saved a file. `Path.toRealPath` failed. |
+| Java 25.0.5.1 with a virtual drive for Java and one for the server directory | `Path.toRealPath` operated |
+| The properties and the free space of the drive in Java | Refused in the two conditions |
+| Terraria 1.4.6.2 | It made a world and accepted a player. **It ignored our stop command.** |
+
+The causes:
+
+- Java asks Windows for the names of all parent folders and for the properties of the drive `C:`. An AppContainer has no right for `C:\`.
+- Minecraft 26.4.1 uses `Path.toRealPath` for directories that exist, and it does not handle an error. We read this in its program file.
+- If Minecraft cannot get the free space, it continues. We also read this in its program file.
+- The Terraria server for Windows sets the encoding of its commands to UTF-16. The version for Linux uses UTF-8.
+  Thus, the server for Windows did not find a line end in our UTF-8 command.
+
+We then started the Terraria server for Windows in Wine. It ignored a UTF-8 command, and it obeyed a UTF-16 command.
+With the corrected launcher, it saved the world and stopped with code 0. Wine has no isolation, so this test must also pass on Windows.
+
+#### Tests with Wine
+
+Before the first test, we started the programs with Wine, which has no AppContainer. The launcher found the hole and refused to start the game server.
 With a changed copy without this check, the relay, the stop command, and the stop after a failure of the daemon operated.
 
 These facts come from other projects and from the documentation of Microsoft:

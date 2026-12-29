@@ -9,7 +9,8 @@ The program does these tests in this order:
 2. The attacks in the isolation, without and with outgoing connections.
 3. The start and the stop: the stop command, the time limit, a stop by force, the end of the daemon, and the memory limit.
 4. With the option `--java`: a small Java server.
-5. With the option `--terraria`: the real Terraria server with a player connection, a saved world, and a stop.
+5. With the options `--java` and `--minecraft`: the real Minecraft server with the status request of a player, a saved world, and a stop.
+6. With the option `--terraria`: the real Terraria server with the same steps.
 
 A release does not contain this program. The Cargo feature `isolation-test` adds it.
 
@@ -31,11 +32,13 @@ The last line of a correct test is `The isolation operates correctly on this com
 cargo test --package gsm-launcher --all-features --test isolation
 ```
 
-To test Java and Terraria also, download them first. Then run these commands with the paths of your directories:
+To test Java and the real servers also, download them first. Then run these commands with the paths of your directories.
+Use `--minecraft` only if you accept the [Minecraft EULA](https://aka.ms/MinecraftEULA), because the test writes your approval into `eula.txt`.
 
 ```sh
 cargo build --package gsm-launcher --all-features
-target/debug/gsm-isolation-test --java <directory of a Java 25 JDK> --terraria <directory with TerrariaServer.bin.x86_64>
+target/debug/gsm-isolation-test --java <directory of a Java 25 JDK> --minecraft <directory with server.jar> \
+  --terraria <directory with TerrariaServer.bin.x86_64>
 ```
 
 The Linux kernel must be version 6.12 or later. In the development container, use the options from [its page](development.md#use-the-container).
@@ -44,7 +47,7 @@ The Linux kernel must be version 6.12 or later. In the development container, us
 
 [Windows Sandbox](sandbox-test.md) tests the isolation on Windows 11 before a merge. It does not change your computer.
 
-The tests need Java, the XNA Framework, and the Terraria server. The Sandbox can be without internet access.
+The tests need Java, the XNA Framework, and the servers of Minecraft and Terraria. The Sandbox can be without internet access.
 Thus, download these files to your computer first. The script verifies the hash of each file.
 Smart App Control blocks programs without a signature. Thus, the kit turns it off in the Sandbox only.
 
@@ -57,10 +60,13 @@ Thus, the script does all tests two times: with administrator rights, and as a n
 
 ### Steps
 
+> [!IMPORTANT]
+> The test starts the real Minecraft server. Do it only if you accept the [Minecraft EULA](https://aka.ms/MinecraftEULA).
+
 1. Turn on Windows Sandbox. This is [step 1](sandbox-test.md#step-1-turn-on-windows-sandbox) of the `.msi` test. Do it one time only.
 2. Get the kit from Claude. It is one `.zip` file with a block of PowerShell commands.
 3. Paste the block into a usual PowerShell window. It verifies the kit, and extracts it to `C:\gsm-isolation`.
-   Then it downloads the three files into the same directory.
+   Then it downloads the four files into the same directory.
 4. The block opens `gsm-isolation.wsb`. The Sandbox starts, and the test starts automatically.
 5. If Windows asks for approval in the Sandbox, select **Yes**. If it asks about the firewall, select **Cancel**.
 6. Wait for the line `END OF THE TEST`. A second window opens for the tests of the new user. It stays empty, and it closes at the end.
@@ -84,7 +90,7 @@ cargo build --release --locked --package gsm-launcher --features isolation-test 
 cargo test --release --locked --no-run --package gsm-os --all-features --target x86_64-pc-windows-gnu
 ```
 
-The addresses and the hashes of the three downloads are in `test-isolation.ps1`. A file in the kit directory must keep its original name.
+The addresses and the hashes of the four downloads are in `test-isolation.ps1`. A file in the kit directory must keep its original name.
 
 ## GitHub
 
@@ -93,8 +99,9 @@ If this job fails, the workflow makes no draft release. See [builds](builds.md#w
 
 ## Limits
 
-- The Minecraft server is not in these tests, because the owner must accept its agreement first. Session 5 adds it.
-- The Java test shows only that Java starts, accepts a connection, and writes a file.
+- No test signs in as a player. The test asks the Minecraft server only for its status.
+- Without internet access, Minecraft cannot get its keys from Mojang. It continues, but no player can sign in.
+- On Windows, Java cannot get the properties of the drive. The program shows this as a `NOTE`, because Minecraft continues without this data.
 - The test of the keys holds the key F24, which usual keyboards do not have. It releases this key at the end.
   Windows can block this key if a window with administrator rights is active. The program then shows a `NOTE`.
 - The attacker copies the screen with the older Windows functions. The test does not examine other methods, such as the Desktop Duplication API.

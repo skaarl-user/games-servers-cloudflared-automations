@@ -92,7 +92,8 @@ jobs:
       - run: >-
           cargo build --release --locked --package gsm-launcher --features isolation-test
           --target x86_64-pc-windows-msvc
-      - run: packaging/windows/test-isolation.ps1 -Programs target/x86_64-pc-windows-msvc/release
+      # The owner accepted the agreement of Minecraft for these tests.
+      - run: packaging/windows/test-isolation.ps1 -Programs target/x86_64-pc-windows-msvc/release -AcceptMinecraftEula
 
   draft:
     name: Draft release

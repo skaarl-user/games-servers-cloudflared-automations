@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Does the isolation tests on Windows with real programs: Java 25 and the Terraria server (ADR 0011).
+Does the isolation tests on Windows with real programs: Java 25, and the servers of Minecraft and Terraria (ADR 0011).
 
 .DESCRIPTION
 The script installs programs for all users, adds a user, and changes the clipboard.
@@ -17,6 +17,8 @@ param(
   # The directory that contains gsm-launcher.exe and gsm-isolation-test.exe.
   # It can also contain the unit tests (gsm-os-tests.exe) and the downloaded files of the other programs.
   [string] $Programs,
+  # Tests the real Minecraft server. Use this option only if you accept its agreement: https://aka.ms/MinecraftEULA
+  [switch] $AcceptMinecraftEula,
   # The script starts itself with this option as the new user. It then writes the results into this directory.
   [string] $Results
 )
@@ -46,6 +48,8 @@ function Invoke-Test {
   Write-Host "User: $(whoami.exe) $((whoami.exe /groups /fo csv) -match 'S-1-16-')"
   $options = @()
   if (Test-Path "$directory\java\bin\javac.exe") { $options += '--java', "$directory\java" }
+  # Only the option -AcceptMinecraftEula makes this file.
+  if (Test-Path "$directory\minecraft\server.jar") { $options += '--minecraft', "$directory\minecraft" }
   if (Test-Path "$directory\terraria\1462\Windows") { $options += '--terraria', "$directory\terraria\1462\Windows" }
   # The kit for the Sandbox contains the unit tests. On GitHub, cargo starts them.
   if (Test-Path "$directory\gsm-os-tests.exe") { Invoke-Program gsm-os-tests.exe }
@@ -72,6 +76,7 @@ if ((whoami.exe) -notlike '*\WDAGUtilityAccount' -and $env:GITHUB_ACTIONS -ne 't
 # The publisher of Java supplies its checksum in https://github.com/adoptium/containers.
 # The checksum of the XNA Framework is from https://github.com/microsoft/winget-pkgs.
 # We calculated the checksum of the Terraria server, because its publisher supplies none.
+# Mojang supplies only a SHA-1 checksum. We verified it, and then we calculated the SHA-256 checksum.
 $java = @{
   Uri = 'https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_windows_hotspot_25.0.5.1_2.msi'
   Hash = '26599896b3fba3e3017c2e823a3fbb286a8a7b8a76f7dd05069e1a731f514513'
@@ -79,6 +84,11 @@ $java = @{
 $xna = @{
   Uri = 'https://download.microsoft.com/download/5/3/A/53A804C8-EC78-43CD-A0F0-2FB4D45603D3/xnafx40_redist.msi'
   Hash = '2b03c130c4bb5f106b9619bea8150201f7e982709cfe9a0cc8bde75ff0a83b27'
+}
+# Version 26.4.1.
+$minecraft = @{
+  Uri = 'https://piston-data.mojang.com/v1/objects/20079a472e74225dc17f924ae69eb7710b372f58/server.jar'
+  Hash = 'ca9ff6a1b27e603d4abb3660eb00884019675471f8cfe99a4f4659d2c79ffa96'
 }
 $terraria = @{
   Uri = 'https://terraria.org/api/download/pc-dedicated-server/terraria-server-1462.zip'
@@ -123,6 +133,12 @@ function Install-All {
       [System.IO.Compression.ZipFile]::ExtractToDirectory((Get-VerifiedFile @terraria), "$directory\terraria")
     }
   )
+  if ($AcceptMinecraftEula) {
+    $steps += {
+      New-Item -ItemType Directory -Force "$directory\minecraft" | Out-Null
+      Move-Item (Get-VerifiedFile @minecraft) "$directory\minecraft\server.jar"
+    }
+  }
   foreach ($step in $steps) {
     try { & $step } catch {
       Write-Host "FAIL  $_"
