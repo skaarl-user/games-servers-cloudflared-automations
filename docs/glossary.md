@@ -4,15 +4,21 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 
 | Term | Meaning |
 |---|---|
+| Access method | One method of an add-on to make a game server available. Cloudflared has two. |
 | Add-on | An optional component that makes a game server available through a network. |
 | ADR | Architecture decision record. A document that gives one design decision and its reasons. |
+| Allowlist | The list of the players that a game server accepts. |
 | Attestation (GitHub) | A signed statement from GitHub about the source code and the workflow of a file. |
 | Authenticode signature | A signature that tells Windows the publisher of a program. |
+| Checksum | The hash that a publisher supplies for a file. The software compares it with the hash of the download. |
 | Core | The Rust library that manages game servers. It does not depend on the GUI. |
 | Daemon | The program `gsmd`. It operates in the background and owns the game servers. |
+| Default | A value in the program. The software uses it when no override file replaces it. |
 | Dependency | A program that an add-on or a game server needs, such as `cloudflared` or Java. |
+| Development container | The Linux container that contains all the tools for the build and the checks. |
 | DMZ | A router function that sends all unassigned incoming traffic to one computer. |
 | Draft release | A GitHub release that the owner did not publish. |
+| Feature | A part of a configuration module, for example one game server in the module `servers`. |
 | FOSS | Free and open-source software. All persons can use, change, and redistribute it. |
 | Game definition | The data file that describes one game to the core. |
 | Game server | A program that hosts one game for its players. |
@@ -24,15 +30,22 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Isolation test | A test that does the actions of an attacker in the isolation. Each action must fail. |
 | Last good version | The last installed version that passed all checks. |
 | Launcher | The program `gsm-launcher`. It operates in the isolation, starts one game server, and carries its traffic. |
+| Layer | A directory with override files: one for the computer, and one for the user. |
 | Local protocol | The messages between the daemon and its clients on the same computer. |
 | Manifest | The signed list of the files, hashes, and version of a release. In TUF, it is the targets file with `releases.json`. |
 | Metadata | The four signed files of TUF: root, targets, snapshot, and timestamp. |
+| Mod | A program from a third party that changes a game. |
+| Mod loader | A program that starts a game with mods, such as Fabric or NeoForge. |
+| Modpack | A list of mods and settings that operate together. |
+| Module | A named group of settings, for example `daemon` or `servers`. |
 | Override file | A configuration file that replaces only the values that it contains. |
 | Owner | The only developer. The owner makes the product, security, and release decisions. |
+| Placeholder | A name in braces in a game definition. The software replaces it with a value of the server. |
 | Player | A person who connects to a game server. |
 | Port forwarding | A router rule that sends the traffic of one port to one computer. |
 | Private file | A file that only its user can read. |
 | Quick Tunnel | A temporary Cloudflare tunnel that does not need an account. |
+| Relay | The connection that carries the traffic of the players from the daemon into the isolation. |
 | Release candidate (RC) | A pre-release build from `develop`. |
 | Release key | The Ed25519 key in PIV slot 9c of a YubiKey that signs the manifest of each release. |
 | Release signature | The signature that the owner makes with the release key. The updater verifies it. |
@@ -42,6 +55,9 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Server Manager only | The mode without a network add-on. The software hides all network functions. |
 | Session pull request | The pull request from `develop` into `main` for one session. |
 | Session | A group of threads that ends with one merge into `main`. |
+| SBOM | Software bill of materials. A list of all the components in a program. |
+| Source | The origin of a configuration value: the default, or a line in an override file. |
+| Start plan | The program, the arguments, and the files for one start of a game server. |
 | Stable release | A fully tested release from `main`. |
 | Thread | One unit of work with its own branch and pull request. |
 | TUF | The Update Framework. A published standard for secure updates. |
@@ -49,3 +65,6 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Update channel | A sequence of releases that the updater follows: `stable` or `rc`. |
 | UPnP | A protocol that lets software add port forwarding rules to a router. |
 | User | A person who installs and operates the software. |
+| Virtual drive | A drive letter that shows a directory as the root of a drive. The command `subst` also makes it. |
+| Window station | A Windows object that contains desktops and one clipboard. The user sees only the station `WinSta0`. |
+| Windows Sandbox | A temporary, isolated Windows on the same computer. It deletes everything when it closes. |

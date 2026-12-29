@@ -1,0 +1,12 @@
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-unwrap-in-tests = true
+
+# ADR 0009: one HTTP client makes all requests. Only `gsm-net` permits these types.
+disallowed-types = [
+  { path = "reqwest::Client", reason = "use the HTTP client of `gsm-net`" },
+  { path = "reqwest::ClientBuilder", reason = "use the HTTP client of `gsm-net`" },
+]
+disallowed-methods = [
+  { path = "reqwest::get", reason = "use the HTTP client of `gsm-net`" },
+]

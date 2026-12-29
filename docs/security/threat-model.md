@@ -93,6 +93,8 @@ A second build on a different computer would show this, if the two builds give e
 |---|---|---|---|
 | A hacked game server reads the files of the user | Hostile player | Isolation from the first build, without a setting to disable it. A check before each start ([0011](../adr/0011-game-server-isolation.md)). | A defect in the operating system |
 | A hacked game server uses a different program or the daemon as its tool | Hostile player | No access to other programs, sockets, and `localhost`. The daemon does not follow links in the server directory. | A defect in the daemon |
+| A hacked game server reads the clipboard, the screen, or the keys | Hostile player | A hidden desktop, and limits for the user interface ([0011](../adr/0011-game-server-isolation.md#desktop-of-the-user-on-windows)). On Linux, no access to the sockets of the desktop. | A defect in the operating system |
+| A hacked game server sends private data of the user to its players | Hostile player | No access to the files. An environment without data of the user, and a neutral computer name. | On Windows, it can ask for the name of the computer and of the user |
 | A hacked game server attacks the local network | Hostile player | No network for Terraria. Only outgoing `https` connections for Minecraft. | Minecraft can possibly connect to other devices. See [0011](../adr/0011-game-server-isolation.md#remaining-risks). |
 | A hacked game server destroys the world | Hostile player | The backups are outside the isolation | The changes since the last backup |
 | A stranger joins the server | Hostile player | Allowlist or a strong random password. The server listens only on this computer by default. | A player gives the password to a stranger |
@@ -116,9 +118,10 @@ A second build on a different computer would show this, if the two builds give e
 | Threat | Attacker | Measures | Remaining risk |
 |---|---|---|---|
 | False DNS answers | Network | Quad9 through HTTPS, without a silent change ([0009](../adr/0009-http-and-dns.md)) | The user disables it. Certificates still protect the requests. |
+| A server sends our requests to a device in the local network | Network, supplier | Only HTTPS, host names, and public addresses, also after a redirect ([0009](../adr/0009-http-and-dns.md)) | None that we know |
 | An open port stays after the game | Network | The daemon removes its UPnP mappings. A lease ends them after a failure ([0007](../adr/0007-network-add-ons.md)). | A router that ignores the lease time |
 | DMZ opens all ports | Network | Instructions and a warning only | The user does it nevertheless |
-| Loss of private data | All | No telemetry. Diagnostic files stay on the computer. | The user shares a log. It can contain addresses of players. |
+| Loss of private data | All | No telemetry. Diagnostic files stay on the computer. | The user shares a log. It can contain addresses of players. Windows examines certificates with its own DNS settings. |
 
 ### Source code and dependencies
 
@@ -150,7 +153,7 @@ A stable release needs a check against the applicable ASVS chapters. Record each
 
 - An unsigned `.msi` and an unsigned helper with Smart App Control.
 - The restoration of the old version by Windows Installer after a failure.
-- All parts of the isolation on Windows. The tests must pass before we write the code for the games.
+- On Windows: the connections of an isolated game server to the internet, because Windows Sandbox had no internet access.
+  The [isolation tests](../setup/isolation-tests.md) in `rc.yml` must show this before the first release.
 - The time to save a world when Windows stops.
 - A Quick Tunnel for TCP.
-- The Minecraft server in the isolation on Linux.

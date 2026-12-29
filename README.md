@@ -4,6 +4,7 @@ This software hosts and manages game servers. It is written in Rust and has a GU
 
 > [!IMPORTANT]
 > This software is in development. There is no release at this time.
+> The program can only show its version and its configuration. It cannot operate game servers yet.
 
 ## What the software will do
 
@@ -37,6 +38,9 @@ An add-on cannot carry the traffic of all games. The software will tell the user
 
 - [Documentation index](docs/README.md)
 - [Product decisions](docs/product-decisions.md)
+- [Configuration](docs/configuration.md)
+- [Development container and checks](docs/setup/development.md)
+- [Builds and releases](docs/setup/builds.md)
 - [Glossary](docs/glossary.md)
 - [Changelog](CHANGELOG.md)
 - [Permanent rules for Claude threads](CLAUDE.md)

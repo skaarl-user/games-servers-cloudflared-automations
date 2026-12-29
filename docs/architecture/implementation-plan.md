@@ -51,11 +51,14 @@ This test is an exception to the order "core first". The owner approved it on 20
 | Isolation | `crates/gsm-os/`, `crates/gsm-launcher/` | AppContainer, `bubblewrap`, Landlock, job object, relay, isolation tests, private files, and the local protocol |
 | Network | `crates/gsm-net/` | HTTP client, Quad9 resolver, and verified downloads |
 
+The settings of each server in `crates/gsm-core/src/config/settings.rs` are only the ones that the ADRs already decided.
+Session 6 adds the other settings, and it moves the function that reads the files from `gsm-cli` to a location that the daemon can also use.
+
 Session 3 makes `crates/gsm-core/src/lib.rs` with one line for each planned module. Thus, only the core logic thread changes it later.
 **Do not start Session 5 before the isolation tests of [ADR 0011](../adr/0011-game-server-isolation.md) pass on Windows and on Linux.**
 
 - On Linux, the tests operate in the container.
-- On Windows, the tests operate in `rc.yml`, and then on the computer of the owner through the small `.msi`.
+- On Windows, the tests operate in [Windows Sandbox](../setup/isolation-tests.md#windows-sandbox) on the computer of the owner, and then in `rc.yml`.
 - Use the real Java 25 and the real Terraria server. The owner accepts the Minecraft agreement before the test with the Minecraft server.
 - If a test fails on Windows, stop, and tell the owner the cause and the options.
 

@@ -1,0 +1,93 @@
+# Builds and releases
+
+The rules are in [`CLAUDE.md`](../../CLAUDE.md), sections "GitHub Actions", "Versions", and "Releases".
+This page tells how the scripts and the workflows obey these rules.
+
+## Version
+
+The version is only in `[workspace.package]` in the root [`Cargo.toml`](../../Cargo.toml). Each crate uses `version.workspace = true`.
+
+Before each published build, do these steps on `develop`:
+
+1. Increase `MAJOR`, `MINOR`, or `PATCH`. An RC has the suffix `-rc`, and a stable version has no suffix.
+2. Run `cargo check`. This writes the version into `Cargo.lock`.
+3. In `CHANGELOG.md`, move the changes from "Unreleased" to a section with the new version.
+
+## Version check
+
+[`scripts/check-version.sh`](../../scripts/check-version.sh) is the first job of each workflow. It stops the workflow in these conditions:
+
+- The version is not higher than all published versions, stable and RC. It compares only the three numbers.
+- A tag or a release with this version exists. A draft release is also a release.
+- An RC does not come from `develop`, or a stable version does not come from `main`.
+- The format is incorrect, or a number is too large for Windows Installer (255.255.65535).
+- The crates have different versions.
+- GitHub does not answer. A failed request must not look like an empty list.
+
+If a draft release is incorrect, delete the draft before you use its version again. Nobody received this version.
+GitHub refuses the tag of an immutable release forever, also after its deletion [1].
+
+After the build, [`packaging/windows/test-msi.ps1`](../../packaging/windows/test-msi.ps1) compares the version in the file name, the `.msi`, and the program.
+The update manifest does not exist yet. Session 8 or 9 adds its version to this comparison.
+
+## Workflows
+
+| Job | `rc.yml` | `release.yml` | Contents |
+|---|---|---|---|
+| Version check | Yes | Yes | See above |
+| Checks | No | Yes | The container build, `scripts/check.sh`, and the SBOM |
+| Isolation tests on Windows | Yes | Yes | The [isolation tests](isolation-tests.md) with Java 25 and the servers of Minecraft and Terraria. `rc.yml` also does the tests of `gsm-os`. |
+| Windows build | Yes | Yes | The `.msi`, its installation, and its removal. `release.yml` also does all tests on Windows. |
+| Draft release | Yes | Yes | A GitHub attestation, `SHA256SUMS`, and the draft |
+
+- A failed job stops all subsequent jobs. The workflow then makes no draft release.
+- The job "Version check" has write access, because GitHub shows draft releases only with this access. It does not write.
+- The cache contains only downloaded source code. Thus, a damaged cache cannot supply a compiled file.
+- Each action has a fixed commit, because a tag can change.
+
+> [!WARNING]
+> `release.yml` is not complete. Do not publish a stable release before Session 10.
+> The tests of the update and the rollback do not exist yet.
+
+### Start a workflow
+
+GitHub shows a workflow only after its file is on `main`.
+
+- Claude starts `rc.yml` on the branch `develop`, only when the owner asks for a build.
+- The owner starts `release.yml` on the branch `main`.
+
+## Early test of the `.msi`
+
+The first `.msi` contains only the program `gsm`. This program shows its version and its configuration.
+The test shows if Smart App Control blocks our files. See the [research](../research/windows-trust.md#smart-app-control).
+
+### Steps for the owner
+
+1. Tell Claude to build the RC. The workflow makes a draft release.
+2. Download the `.msi` and `SHA256SUMS` from the draft into the fixed folder of the [YubiKey procedure](../security/yubikey.md#before-you-start).
+3. Compare the result of `Get-FileHash` for the `.msi` with the line in `SHA256SUMS`.
+4. Test the `.msi` in [Windows Sandbox](sandbox-test.md). If a result is `FAILED`, stop and tell Claude.
+5. Sign `SHA256SUMS` with the release key. Use the commands in [step 4](../security/yubikey.md#step-4-test-the-release-signature).
+6. Attach the signature to the draft with the name `SHA256SUMS.sig`.
+7. Publish the draft as a pre-release.
+8. Send the direct link of the `.msi` to the user.
+
+### Steps for the user
+
+1. Open **Windows Security**, **App & browser control**, **Smart App Control settings**.
+2. Write down the state: **On**, **Evaluation**, or **Off**. Do not change it.
+3. Open the link, and then open the downloaded file.
+4. Windows can show the warning "Windows protected your PC". Select **More info**, then **Run anyway**.
+5. Windows asks for approval. The publisher is "Unknown". Select **Yes**.
+6. Open **gsm early test** in the start menu.
+7. Tell the owner the state from step 2, and what you saw in each step.
+
+**Correct result:** a window shows `gsm` and the version.
+
+If Smart App Control blocks a file, it shows a message without the option "Run anyway". Stop then, and do not disable Smart App Control.
+
+To remove the software, open **Settings**, **Apps**, **Installed apps**. Then remove **gsm (early test)**.
+
+## Sources
+
+1. [Immutable releases, GitHub](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)

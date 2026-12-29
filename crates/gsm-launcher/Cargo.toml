@@ -1,0 +1,41 @@
+[package]
+name = "gsm-launcher"
+description = "The program that starts one game server in isolation and carries its traffic"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# The program that does the actions of an attacker. A release does not contain it.
+isolation-test = ["dep:gsm-core", "dep:landlock", "dep:rustix", "dep:serde", "dep:serde_json", "gsm-os/isolation-test"]
+
+[[bin]]
+name = "gsm-launcher"
+path = "src/main.rs"
+
+[[bin]]
+name = "gsm-isolation-test"
+path = "src/bin/gsm-isolation-test/main.rs"
+required-features = ["isolation-test"]
+
+[[test]]
+name = "isolation"
+required-features = ["isolation-test"]
+
+[dependencies]
+gsm-core = { workspace = true, optional = true }
+gsm-os.workspace = true
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+tokio.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+landlock = { workspace = true, optional = true }
+rustix = { workspace = true, optional = true }
+
+[lints]
+workspace = true

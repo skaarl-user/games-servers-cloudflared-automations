@@ -21,7 +21,8 @@
 ### Rules for `unsafe` code
 
 - Only the crate `gsm-os` can contain `unsafe` code. All other crates use `#![forbid(unsafe_code)]`.
-- First, use a crate that supplies a safe interface: `interprocess`, `win32job`, `landlock`, and `std`.
+- First, use a crate that supplies a safe interface: `interprocess`, `landlock`, `rustix`, and `std`.
+  `win32job` is not sufficient, because it limits only the working set and not the memory of a job.
 - Each `unsafe` block contains one call, a safety reason, and a test. Clippy enforces the reason.
 - `gsm-os` gives only safe functions to the other crates. It accepts no pointer and no handle from them.
 - Dependencies also contain `unsafe` code. Thus, a new dependency needs the review of the owner.
@@ -44,4 +45,4 @@
 ## Effects
 
 - A reviewer finds all our `unsafe` code in one crate.
-- AppContainer needs approximately ten Windows functions. Most of our `unsafe` code is thus for the isolation.
+- The isolation needs 40 Windows functions. All our `unsafe` code is for Windows. The Linux code has none.

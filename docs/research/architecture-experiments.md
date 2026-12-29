@@ -3,7 +3,7 @@
 Date: 2026-12-28. This document is research, not a decision.
 We made small test programs to prove the facts in the [ADRs](../adr/README.md). They are not product code, and they are not in this repository.
 
-All tests used Linux and Rust 1.100.1. No test used Windows.
+All tests used Linux and Rust 1.100.1. Only the [isolation tests](#isolation-on-windows) also used Windows.
 
 ## Signed updates
 
@@ -113,11 +113,101 @@ The real Terraria server 1.4.6.2 for Linux operated in `bubblewrap` without a ne
 
 An earlier test started the same server and a Java 21 program with Landlock only. The two programs operated.
 
-We did not test the Minecraft server, because a person must accept its agreement first. We did not test Arch Linux.
+We did not test Arch Linux.
+
+### The implementation
+
+The program [`gsm-isolation-test`](../setup/isolation-tests.md) did the attacks against the implementation of Session 4 on 2026-12-28.
+
+| Computer | Result |
+|---|---|
+| Linux 6.18, with Java 25 and the Terraria server | 77 of 77 tests passed |
+| The same computer on 2026-12-29, also with the Minecraft server 26.4.1 | 79 of 79 tests passed |
+| Linux 7.3 with `systemd` 262, in a virtual machine | 65 of 65 tests passed, with the memory limit and with the limit for UDP |
+| Docker container with Ubuntu 26.04 | 63 of 63 tests passed with the options in [development](../setup/development.md#use-the-container) |
+| Rootless Podman container with Ubuntu 26.04, with the network of the computer | 63 of 63 tests passed with the same options |
+
+The numbers are different, because some tests need Java, Terraria, or `systemd`.
+Without the options, the containers do not permit `bubblewrap`. The software then did not start the game server. This is correct.
 
 ## Isolation on Windows
 
-Nobody tested our design on Windows. These facts come from other projects and from the documentation of Microsoft:
+On 2026-12-29, the [isolation tests](../setup/isolation-tests.md) operated for the first time in Windows Sandbox (Windows 10.0.26100).
+They gave the same results with administrator rights and as a user without them:
+
+| Part | Result |
+|---|---|
+| Files of the user, of a second game server, and of a drive that permits all users | Refused |
+| Programs on this computer through TCP, UDP, and the local protocol | Refused |
+| A child process, a different process, and a link to a directory of the user | Refused |
+| The relay, the stop command, and the saved world | Operate |
+| The clipboard | **The attacker could read it.** Windows permits all apps to use the desktop of the user. |
+| A start without the right to connect to the internet | **Error 87.** Windows refuses a list of capabilities that is empty but has an address. |
+
+We corrected the two defects and did the tests again on the same day. All attacks in the test failed in the isolation:
+
+| Part | Result |
+|---|---|
+| The attacks of the first test | Refused, also without the right to connect to the internet |
+| The clipboard, the screen, the keys, and the windows on the desktop of the server | Refused |
+| The same attacks on the desktop of the user | Refused. Windows did not let the attacker open the window station `WinSta0`. |
+| The memory limit, the stop by force, the time limit, and the end of the daemon | Operate |
+| A start when the daemon is already in a job of a different program | Operates. The documentation of Microsoft says that such a job cannot have limits for the user interface [5]. |
+| Java and Terraria | See [below](#java-and-terraria-on-windows) |
+
+The usual user could not test the attack on the keys, because this attack was also not possible without isolation.
+
+We also tried two stronger limits. We do not use them, because the attacks failed without them:
+
+- A less privileged AppContainer (LPAC). The server could not open its local port with the rights of our test.
+- A token without the identity of the logon session. All tests gave the same results.
+
+#### Java and Terraria on Windows
+
+A third test on the same day gave these results, with and without administrator rights:
+
+| Part | Result |
+|---|---|
+| Java 25.0.5.1 with the normal path of the server directory | It started, accepted a player, and saved a file. `Path.toRealPath` failed. |
+| Java 25.0.5.1 with a virtual drive for Java and one for the server directory | `Path.toRealPath` operated |
+| The properties and the free space of the drive in Java | Refused in the two conditions |
+| Terraria 1.4.6.2 | It made a world and accepted a player. **It ignored our stop command.** |
+
+The causes:
+
+- Java asks Windows for the names of all parent folders and for the properties of the drive `C:`. An AppContainer has no right for `C:\`.
+- Minecraft 26.4.1 uses `Path.toRealPath` for directories that exist, and it does not handle an error. We read this in its program file.
+- If Minecraft cannot get the free space, it continues. We also read this in its program file.
+- The Terraria server for Windows sets the encoding of its commands to UTF-16. The version for Linux uses UTF-8.
+  Thus, the server for Windows did not find a line end in our UTF-8 command.
+
+We then started the Terraria server for Windows in Wine. It ignored a UTF-8 command, and it obeyed a UTF-16 command.
+With the corrected launcher, it saved the world and stopped with code 0. Wine has no isolation, so we did the test again on Windows.
+
+#### The test after all corrections
+
+A fourth test on the same day used the corrected launcher and the virtual drive. **All tests passed.**
+
+| Part | With administrator rights | Without administrator rights |
+|---|---|---|
+| Unit tests of `gsm-os` | 54 passed | 54 passed |
+| Isolation tests | 82 passed | 81 passed |
+| Minecraft 26.4.1: start, player, saved world, and stop | Operates | Operates |
+| Terraria 1.4.6.2: start, player, saved world, and stop | Operates | Operates |
+| An attack that changes the drive letters of the user | Refused | Refused |
+
+These limits apply to the result:
+
+- Windows Sandbox had no internet access. Thus, the refused connection to the internet proves nothing.
+- Without administrator rights, the attack on the keys was also not possible without isolation. This is the cause of the lower number.
+- Java cannot make a temporary file in its usual directory, and it reports that its directory is not writable. Minecraft operates without these functions.
+
+#### Tests with Wine
+
+Before the first test, we started the programs with Wine, which has no AppContainer. The launcher found the hole and refused to start the game server.
+With a changed copy without this check, the relay, the stop command, and the stop after a failure of the daemon operated.
+
+These facts come from other projects and from the documentation of Microsoft:
 
 - A project started Java in a more limited AppContainer on Windows 11 build 26300. Java needed the right `registryRead` [1].
 - A different project started the Minecraft client 26.3 in AppContainer. Java 24 and later needed corrections [2].
@@ -146,7 +236,8 @@ The cloud environment blocks the tunnel port 7844. Thus, we only read the source
 We read the source code of two crates. We did not run them.
 
 - `interprocess` 2.4.11 can set an access list on a pipe. It refuses remote clients by default, and it can detect an existing pipe.
-- `win32job` 2.1.0 can limit the memory and stop all processes of a job.
+- `win32job` 2.1.0 can stop all processes of a job. It limits only the working set of a process, and not the memory of the job.
+  An earlier version of this document was incorrect here. Thus, `gsm-os` uses the Windows functions directly.
 
 ## Sources
 
@@ -154,3 +245,4 @@ We read the source code of two crates. We did not run them.
 2. [Minecraft client in AppContainer, OneLauncherSandboxed](https://github.com/dxxxxy/OneLauncherSandboxed/pull/1). This is not vendor documentation.
 3. [Local connections of packaged apps, Microsoft](https://learn.microsoft.com/en-us/windows/uwp/communication/interprocess-communication)
 4. [Network access of AppContainer, Project Zero](https://projectzero.google/2021/08/understanding-network-access-windows-app.html)
+5. [Nested jobs, Microsoft](https://learn.microsoft.com/en-us/windows/win32/procthread/nested-jobs)

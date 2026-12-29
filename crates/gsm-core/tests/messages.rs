@@ -1,0 +1,451 @@
+//! Tests of the messages between the daemon and its clients.
+#![allow(
+    clippy::unwrap_used,
+    reason = "a failure in a test function must stop the test"
+)]
+
+use gsm_core::{
+    addon::{AccessMethod, Protocol},
+    config::{AddOn, GameId, ServerName, resolve},
+    dependency::{Dependency, InstallationMethod, InstallationStart},
+    game::{GameDefinition, Port},
+    message::{
+        ActiveAddOn, AddOnState, Command, ConfigEntry, DaemonMessage, DecodeError, EncodeError,
+        Event, GameSummary, MAX_LOG_LINES, MAX_MESSAGE_BYTES, Message, PROTOCOL_VERSION,
+        PlayerSteps, Removal, Reply, Request, ServerSummary, UpdateState, UpdateStatus, decode,
+        encode,
+    },
+    server::{Failure, Status},
+    text::{LogLine, Secret},
+};
+use serde_json::{Value, json};
+
+fn server() -> ServerName {
+    "survival".to_owned().try_into().unwrap()
+}
+
+fn game() -> GameId {
+    "minecraft-java".to_owned().try_into().unwrap()
+}
+
+/// One example of each command.
+fn commands() -> Vec<Command> {
+    let server = server();
+    let method = AccessMethod::CloudflaredHostname;
+    let dependency = Dependency::Java { version: 25 };
+    vec![
+        Command::ListGames,
+        Command::ListServers,
+        Command::CreateServer {
+            server: server.clone(),
+            game: game(),
+            accepted_agreement: Some("https://aka.ms/MinecraftEULA".to_owned()),
+        },
+        Command::InstallServer {
+            server: server.clone(),
+        },
+        Command::StartServer {
+            server: server.clone(),
+        },
+        Command::StopServer {
+            server: server.clone(),
+        },
+        Command::StopServerByForce {
+            server: server.clone(),
+        },
+        Command::UpdateServer {
+            server: server.clone(),
+        },
+        Command::RemoveServer(Removal::confirm(server.clone(), "survival").unwrap()),
+        Command::SendToConsole {
+            server: server.clone(),
+            line: "say hello".parse().unwrap(),
+        },
+        Command::ReadLog {
+            server: server.clone(),
+        },
+        Command::ShowPassword {
+            server: server.clone(),
+        },
+        Command::ShowConfig,
+        Command::SetConfigValue {
+            key: "addons.selected".to_owned(),
+            value: vec!["cloudflared"].into(),
+        },
+        Command::ListAddOns,
+        Command::CompareAddOns { game: game() },
+        Command::StartAddOn {
+            server: server.clone(),
+            method,
+        },
+        Command::StopAddOn {
+            server: server.clone(),
+            method,
+        },
+        Command::ShowPlayerSteps { server, method },
+        Command::ListInstallationMethods { dependency },
+        Command::StartInstallation {
+            dependency,
+            method: "winget".to_owned(),
+        },
+        Command::ShowUpdateStatus,
+        Command::CheckForUpdate,
+        Command::PrepareUpdate,
+    ]
+}
+
+fn requests() -> Vec<Request> {
+    let commands = commands().into_iter();
+    commands.map(|command| Request { id: 7, command }).collect()
+}
+
+fn daemon_messages() -> Vec<DaemonMessage> {
+    let definition: GameDefinition =
+        toml::from_str(include_str!("games/minecraft-java.toml")).unwrap();
+    let summary = |status| ServerSummary {
+        server: server(),
+        game: game(),
+        version: Some("26.4.1".to_owned()),
+        status,
+    };
+    let failure = Failure::UnexpectedExit { code: Some(1) };
+    let active = ActiveAddOn {
+        server: server(),
+        method: AccessMethod::Upnp,
+        state: AddOnState::Operating {
+            address: "203.0.113.7:25565".to_owned(),
+        },
+    };
+    let voice = Port {
+        id: "voice".to_owned(),
+        protocol: Protocol::Udp,
+        default: 24454,
+    };
+    let config = resolve(Vec::new()).unwrap();
+    let update = UpdateStatus {
+        installed: "0.4.1".to_owned(),
+        state: UpdateState::Available {
+            version: "0.4.2".to_owned(),
+        },
+    };
+    let installation = InstallationMethod {
+        id: "pacman".to_owned(),
+        source: "The package repository of Arch Linux".to_owned(),
+        publisher: "Arch Linux".to_owned(),
+        version: None,
+        needs_administrator: true,
+        updated_by: "pacman".to_owned(),
+        recommended: true,
+        start: InstallationStart::User {
+            command: "sudo pacman -S cloudflared".to_owned(),
+        },
+    };
+    let replies = [
+        Reply::Accepted,
+        Reply::Games(vec![GameSummary::from(&definition)]),
+        Reply::Servers(vec![
+            summary(Status::Stopping { overdue: true }),
+            summary(Status::Failed {
+                failure,
+                starts_again: true,
+            }),
+        ]),
+        Reply::Log(vec![LogLine::from("Done!".to_owned())]),
+        Reply::Password(Secret::new("tr0ub4dor")),
+        Reply::Config(config.entries().iter().map(ConfigEntry::from).collect()),
+        Reply::AddOns {
+            methods: AccessMethod::ALL.to_vec(),
+            active: vec![active.clone()],
+        },
+        Reply::Comparisons(vec![AccessMethod::Tailscale.compare(&[voice])]),
+        Reply::PlayerSteps(PlayerSteps {
+            address: "play.example.com".to_owned(),
+            steps: vec!["Start the game.".to_owned()],
+        }),
+        Reply::InstallationMethods(vec![installation]),
+        Reply::Update(update.clone()),
+    ];
+    let events = [
+        Event::ServerChanged(summary(Status::Operating)),
+        Event::ServerRemoved { server: server() },
+        Event::ServerProblem {
+            server: server(),
+            message: "The disk is full.".to_owned(),
+        },
+        Event::Progress {
+            server: server(),
+            done: 1,
+            total: None,
+        },
+        Event::LogLine {
+            server: server(),
+            line: LogLine::from("Done!".to_owned()),
+        },
+        Event::AddOnChanged(active),
+        Event::InstallationEnded {
+            dependency: Dependency::Xna,
+            problem: None,
+        },
+        Event::UpdateChanged(update),
+    ];
+    let refusal = DaemonMessage::Refusal {
+        id: 7,
+        message: "The server operates.".to_owned(),
+    };
+    replies
+        .into_iter()
+        .map(|reply| DaemonMessage::Reply { id: 7, reply })
+        .chain(events.map(DaemonMessage::Event))
+        .chain([refusal])
+        .collect()
+}
+
+fn json(message: &impl Message) -> Value {
+    serde_json::from_slice(&encode(message).unwrap()).unwrap()
+}
+
+/// Decodes a request with this command.
+fn decode_command(command: &Value) -> Result<Request, DecodeError> {
+    let message = json!({ "id": 1, "command": command });
+    decode(
+        json!({ "protocol": PROTOCOL_VERSION, "message": message })
+            .to_string()
+            .as_bytes(),
+    )
+}
+
+/// Makes one copy of the value for each JSON object in it, with an unknown field in this object.
+fn with_unknown_field(value: &Value) -> Vec<Value> {
+    fn replace<K: Clone>(
+        children: impl Iterator<Item = (K, Value)>,
+        make: impl Fn(K, Value) -> Value,
+    ) -> Vec<Value> {
+        children
+            .flat_map(|(key, child)| {
+                let changed = with_unknown_field(&child).into_iter();
+                changed
+                    .map(|child| make(key.clone(), child))
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    }
+    match value {
+        Value::Object(object) => {
+            let mut changed = object.clone();
+            changed.insert("unknown".to_owned(), json!(1));
+            let inner = replace(object.clone().into_iter(), |key, child| {
+                let mut changed = object.clone();
+                changed.insert(key, child);
+                changed.into()
+            });
+            [vec![changed.into()], inner].concat()
+        }
+        Value::Array(array) => replace(array.iter().cloned().enumerate(), |index, child| {
+            let mut changed = array.clone();
+            changed[index] = child;
+            changed.into()
+        }),
+        _ => Vec::new(),
+    }
+}
+
+fn check_strict<T: Message + PartialEq + std::fmt::Debug>(messages: Vec<T>) {
+    for message in messages {
+        let bytes = encode(&message).unwrap();
+        assert_eq!(decode::<T>(&bytes).unwrap(), message);
+
+        let changed = with_unknown_field(&json(&message));
+        assert!(changed.len() >= 2, "{message:?}");
+        for value in changed {
+            let result = decode::<T>(value.to_string().as_bytes());
+            assert!(
+                matches!(result, Err(DecodeError::NotPermitted(_))),
+                "{value}"
+            );
+        }
+    }
+}
+
+#[test]
+fn each_request_has_a_strict_format() {
+    check_strict(requests());
+}
+
+#[test]
+fn each_daemon_message_has_a_strict_format() {
+    check_strict(daemon_messages());
+}
+
+#[test]
+fn the_json_format_is_stable() {
+    let protocol = PROTOCOL_VERSION;
+    let request = Request {
+        id: 7,
+        command: Command::StartServer { server: server() },
+    };
+    assert_eq!(
+        json(&request),
+        json!({
+            "protocol": protocol,
+            "message": { "id": 7, "command": { "start-server": { "server": "survival" } } },
+        })
+    );
+    let event = DaemonMessage::Event(Event::ServerChanged(ServerSummary {
+        server: server(),
+        game: game(),
+        version: None,
+        status: Status::Failed {
+            failure: Failure::StartTimeLimit,
+            starts_again: false,
+        },
+    }));
+    assert_eq!(
+        json(&event),
+        json!({
+            "protocol": protocol,
+            "message": { "event": { "server-changed": {
+                "server": "survival",
+                "game": "minecraft-java",
+                "version": null,
+                "status": { "failed": { "failure": "start-time-limit", "starts_again": false } },
+            } } },
+        })
+    );
+}
+
+#[test]
+fn rejects_a_different_version_also_with_unknown_fields() {
+    for version in [0, PROTOCOL_VERSION + 1] {
+        let bytes = json!({ "protocol": version, "message": "new", "more": 1 }).to_string();
+        let error = decode::<Request>(bytes.as_bytes()).unwrap_err();
+        assert!(matches!(error, DecodeError::DifferentVersion(received) if received == version));
+    }
+}
+
+#[test]
+fn rejects_bytes_that_are_not_one_message() {
+    let bytes = encode(&requests()[0]).unwrap();
+    for end in 0..bytes.len() {
+        assert!(decode::<Request>(&bytes[..end]).is_err(), "{end}");
+    }
+    let two = [bytes.as_slice(), bytes.as_slice()].concat();
+    assert!(decode::<Request>(&two).is_err());
+    // A daemon message is not a request.
+    let bytes = encode(&daemon_messages()[0]).unwrap();
+    assert!(decode::<Request>(&bytes).is_err());
+}
+
+#[test]
+fn rejects_very_deep_data() {
+    let deep = [vec![b'['; 100_000], vec![b']'; 100_000]].concat();
+    assert!(decode::<Request>(&deep).is_err());
+    let value = String::from_utf8(deep).unwrap();
+    let bytes = format!(
+        r#"{{"protocol":{PROTOCOL_VERSION},"message":{{"id":1,"command":
+           {{"set-config-value":{{"key":"a","value":{value}}}}}}}}}"#
+    );
+    assert!(decode::<Request>(bytes.as_bytes()).is_err());
+}
+
+#[test]
+fn rejects_a_command_with_an_unsafe_value() {
+    for command in [
+        json!({ "start-server": { "server": "../survival" } }),
+        json!({ "start-server": { "server": "con" } }),
+        json!({ "start-server": {} }),
+        json!({ "start-server": { "server": "a" }, "stop-server": { "server": "a" } }),
+        json!({ "send-to-console": { "server": "a", "line": "say hello\nstop" } }),
+        json!({ "compare-add-ons": { "game": "../a" } }),
+        json!({ "start-add-on": { "server": "a", "method": "funnel" } }),
+        json!({ "start-installation": { "dependency": "steam", "method": "winget" } }),
+        json!("format-disk"),
+    ] {
+        let result = decode_command(&command);
+        assert!(
+            matches!(result, Err(DecodeError::NotPermitted(_))),
+            "{command}"
+        );
+    }
+}
+
+#[test]
+fn removes_a_server_only_with_its_name() {
+    let removal = |confirmation: Value| {
+        decode_command(
+            &json!({ "remove-server": { "server": "survival", "confirmation": confirmation } }),
+        )
+    };
+    assert!(removal(json!("survival")).is_ok());
+    for confirmation in ["", "Survival", "survival ", "creative", "yes"] {
+        assert!(removal(json!(confirmation)).is_err(), "{confirmation}");
+    }
+    assert!(removal(Value::Null).is_err());
+    assert!(decode_command(&json!({ "remove-server": { "server": "survival" } })).is_err());
+}
+
+#[test]
+fn a_password_is_only_in_its_own_message() {
+    let messages = daemon_messages();
+    assert!(!format!("{messages:?}").contains("tr0ub4dor"));
+    let with_password: Vec<_> = messages
+        .iter()
+        .filter(|message| json(*message).to_string().contains("tr0ub4dor"))
+        .collect();
+    assert!(matches!(
+        with_password[..],
+        [DaemonMessage::Reply {
+            reply: Reply::Password(_),
+            ..
+        }]
+    ));
+}
+
+#[test]
+fn the_longest_log_fits_into_one_message() {
+    // Four bytes are the maximum for one character. JSON writes two bytes for `"` and `\`.
+    for character in ["\u{10ffff}", "\"", "\\"] {
+        let line = LogLine::from(character.repeat(LogLine::MAX_CHARS * 2));
+        let reply = Reply::Log(vec![line; MAX_LOG_LINES]);
+        assert!(
+            encode(&DaemonMessage::Reply {
+                id: u32::MAX,
+                reply
+            })
+            .is_ok()
+        );
+    }
+}
+
+#[test]
+fn a_message_has_a_maximum_size() {
+    let message = |length| DaemonMessage::Refusal {
+        id: 1,
+        message: "a".repeat(length),
+    };
+    let overhead = encode(&message(0)).unwrap().len();
+    let largest = message(MAX_MESSAGE_BYTES - overhead);
+    let bytes = encode(&largest).unwrap();
+    assert_eq!(decode::<DaemonMessage>(&bytes).unwrap(), largest);
+    assert!(matches!(
+        encode(&message(MAX_MESSAGE_BYTES - overhead + 1)),
+        Err(EncodeError::TooLarge)
+    ));
+    let too_large = [bytes.as_slice(), b" "].concat();
+    assert!(matches!(
+        decode::<DaemonMessage>(&too_large),
+        Err(DecodeError::TooLarge)
+    ));
+}
+
+#[test]
+fn the_configuration_shows_the_source_of_each_value() {
+    let config = resolve(Vec::new()).unwrap();
+    let entries: Vec<_> = config.entries().iter().map(ConfigEntry::from).collect();
+    let add_ons = entries.iter().find(|entry| entry.key == "addons.selected");
+    let add_ons = add_ons.unwrap();
+    assert_eq!(add_ons.source, "default");
+    assert_eq!(
+        add_ons.value,
+        toml::Value::try_from([AddOn::Cloudflared]).unwrap()
+    );
+}

@@ -1,0 +1,341 @@
+//! Tests of the format of the game definitions with the two games of the first release.
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "a failure in a test function must stop the test"
+)]
+
+use std::{collections::BTreeMap, time::Duration};
+
+use gsm_core::{
+    addon::{AccessMethod, compare},
+    config::{AddOn, MemoryMib},
+    game::{
+        ConsoleEncoding, GameDefinition, Outgoing, Platform, Program, RelativePath, Runtime,
+        Source, StartError, StartInput, StartPlan,
+    },
+    text::Secret,
+};
+use toml::{Table, Value};
+
+const MINECRAFT: &str = include_str!("games/minecraft-java.toml");
+const TERRARIA: &str = include_str!("games/terraria.toml");
+
+fn parse(text: &str) -> GameDefinition {
+    toml::from_str(text).unwrap()
+}
+
+/// Replaces a text that is in the definition, and gives the error.
+fn error_after(text: &str, from: &str, to: &str) -> String {
+    assert!(text.contains(from), "{from}");
+    toml::from_str::<GameDefinition>(&text.replace(from, to))
+        .expect_err(to)
+        .to_string()
+}
+
+fn path(path: &str) -> RelativePath {
+    path.to_owned().try_into().unwrap()
+}
+
+/// The values of a complete server. A test can remove one of them.
+struct Values {
+    ports: BTreeMap<String, u16>,
+    password: Option<Secret>,
+    agreement_accepted: bool,
+}
+
+impl Values {
+    fn new() -> Self {
+        Self {
+            ports: [("game".to_owned(), 40001)].into(),
+            password: Some(Secret::new("tr0ub4dor")),
+            agreement_accepted: true,
+        }
+    }
+
+    fn plan(&self, game: &GameDefinition, platform: Platform) -> Result<StartPlan, StartError> {
+        game.plan_start(&StartInput {
+            platform,
+            memory: MemoryMib::try_from(4096).unwrap(),
+            ports: &self.ports,
+            password: self.password.as_ref(),
+            agreement_accepted: self.agreement_accepted,
+        })
+    }
+}
+
+#[test]
+fn describes_minecraft() {
+    let game = parse(MINECRAFT);
+    assert_eq!(game.source, Source::Mojang {});
+    assert_eq!(game.stop.console.as_str(), "stop");
+    assert_eq!(game.stop.timeout, Duration::from_mins(2));
+    for platform in [Platform::Windows, Platform::Linux] {
+        let plan = Values::new().plan(&game, platform).unwrap();
+        assert_eq!(plan.runtime, Runtime::Java);
+        assert_eq!(plan.program, Program::Java);
+        assert_eq!(plan.args, ["-Xmx4096M", "-jar", "server.jar", "--nogui"]);
+        assert_eq!(plan.outgoing, Outgoing::Https);
+        assert_eq!(plan.files[&path("eula.txt")].expose(), "eula=true\n");
+        assert_eq!(
+            plan.files[&path("server.properties")].expose(),
+            "enable-query=false\n\
+             enable-rcon=false\n\
+             enforce-whitelist=true\n\
+             level-name=world\n\
+             management-server-enabled=false\n\
+             online-mode=true\n\
+             server-ip=127.0.0.1\n\
+             server-port=40001\n\
+             white-list=true\n"
+        );
+    }
+}
+
+#[test]
+fn describes_terraria() {
+    let game = parse(TERRARIA);
+    assert_eq!(game.source, Source::SteamLibrary { app: 105_600 });
+    for (platform, runtime, program, encoding) in [
+        (
+            Platform::Windows,
+            Runtime::Xna,
+            "TerrariaServer.exe",
+            ConsoleEncoding::Utf16,
+        ),
+        (
+            Platform::Linux,
+            Runtime::None,
+            "TerrariaServer.bin.x86_64",
+            ConsoleEncoding::Utf8,
+        ),
+    ] {
+        let plan = Values::new().plan(&game, platform).unwrap();
+        assert_eq!(plan.runtime, runtime);
+        assert_eq!(plan.program, Program::File(path(program)));
+        assert_eq!(plan.console_encoding, encoding);
+        assert_eq!(plan.outgoing, Outgoing::None);
+        assert_eq!(
+            plan.files[&path("manager-config.txt")].expose(),
+            "autocreate=2\n\
+             maxplayers=8\n\
+             password=tr0ub4dor\n\
+             port=40001\n\
+             secure=1\n\
+             upnp=0\n\
+             world=worlds/world.wld\n\
+             worldname=world\n"
+        );
+        // Other programs can see the arguments, and a log can contain the debug output.
+        assert!(!format!("{plan:?}").contains("tr0ub4dor"));
+    }
+}
+
+#[test]
+fn compares_the_two_games_with_the_add_ons() {
+    let all = [
+        AddOn::Cloudflared,
+        AddOn::Tailscale,
+        AddOn::Upnp,
+        AddOn::PortForwarding,
+        AddOn::Dmz,
+    ];
+    for game in [parse(MINECRAFT), parse(TERRARIA)] {
+        let insufficient: Vec<_> = compare(&all.into(), &game.ports)
+            .into_iter()
+            .filter(|comparison| !comparison.is_sufficient())
+            .map(|comparison| comparison.method)
+            .collect();
+        assert_eq!(insufficient, [AccessMethod::CloudflaredQuickTunnel]);
+    }
+}
+
+#[test]
+fn does_not_start_without_the_agreement() {
+    let values = Values {
+        agreement_accepted: false,
+        ..Values::new()
+    };
+    assert_eq!(
+        values.plan(&parse(MINECRAFT), Platform::Linux),
+        Err(StartError::AgreementNotAccepted(
+            "https://aka.ms/MinecraftEULA".to_owned()
+        ))
+    );
+    // Terraria has no agreement in its definition.
+    assert!(values.plan(&parse(TERRARIA), Platform::Linux).is_ok());
+}
+
+#[test]
+fn does_not_start_without_a_password() {
+    for password in [None, Some(Secret::new(""))] {
+        let values = Values {
+            password,
+            ..Values::new()
+        };
+        assert_eq!(
+            values.plan(&parse(TERRARIA), Platform::Linux),
+            Err(StartError::PasswordMissing)
+        );
+        assert!(values.plan(&parse(MINECRAFT), Platform::Linux).is_ok());
+    }
+}
+
+#[test]
+fn does_not_start_without_a_port_or_on_a_different_system() {
+    let values = Values {
+        ports: BTreeMap::new(),
+        ..Values::new()
+    };
+    assert_eq!(
+        values.plan(&parse(MINECRAFT), Platform::Linux),
+        Err(StartError::PortMissing("game".to_owned()))
+    );
+
+    let mut table: Table = MINECRAFT.parse().unwrap();
+    table["start"].as_table_mut().unwrap().remove("windows");
+    let game = table.try_into().unwrap();
+    assert_eq!(
+        Values::new().plan(&game, Platform::Windows),
+        Err(StartError::PlatformNotSupported(Platform::Windows))
+    );
+}
+
+#[test]
+fn a_password_cannot_add_a_line_to_a_file() {
+    for password in [
+        "hunter\nupnp=1",
+        "hunter\r\nsecure=0",
+        "hunter\\",
+        " hunter",
+        "hünter",
+    ] {
+        let values = Values {
+            password: Some(Secret::new(password)),
+            ..Values::new()
+        };
+        let error = values
+            .plan(&parse(TERRARIA), Platform::Linux)
+            .expect_err(password);
+        assert_eq!(
+            error,
+            StartError::ValueNotPermitted {
+                file: path("manager-config.txt"),
+                name: "password".to_owned()
+            }
+        );
+        assert!(!format!("{error:?} {error}").contains("nter"));
+    }
+}
+
+/// Lists the path of each table in a definition.
+fn tables(value: &Value, path: &[String]) -> Vec<Vec<String>> {
+    let children: Vec<(String, &Value)> = match value {
+        Value::Table(table) => table
+            .iter()
+            .map(|(name, value)| (name.clone(), value))
+            .collect(),
+        Value::Array(array) => array
+            .iter()
+            .enumerate()
+            .map(|(index, value)| (index.to_string(), value))
+            .collect(),
+        _ => return Vec::new(),
+    };
+    let inner = children
+        .into_iter()
+        .flat_map(|(name, value)| tables(value, &[path, &[name]].concat()));
+    value
+        .is_table()
+        .then(|| path.to_vec())
+        .into_iter()
+        .chain(inner)
+        .collect()
+}
+
+fn table_at<'a>(value: &'a mut Value, path: &[String]) -> &'a mut Table {
+    path.iter()
+        .fold(value, |value, segment| match value {
+            Value::Array(array) => &mut array[segment.parse::<usize>().unwrap()],
+            value => &mut value[segment.as_str()],
+        })
+        .as_table_mut()
+        .unwrap()
+}
+
+#[test]
+fn rejects_an_unknown_key_in_each_table() {
+    for text in [MINECRAFT, TERRARIA] {
+        let definition = Value::Table(text.parse().unwrap());
+        let paths = tables(&definition, &[]);
+        assert!(paths.len() >= 10, "{paths:?}");
+        for path in paths {
+            let mut changed = definition.clone();
+            table_at(&mut changed, &path).insert("unknown".to_owned(), Value::Integer(1));
+            assert!(changed.try_into::<GameDefinition>().is_err(), "{path:?}");
+        }
+    }
+}
+
+#[test]
+fn only_three_keys_are_optional() {
+    let definition: Table = MINECRAFT.parse().unwrap();
+    let optional: Vec<_> = definition
+        .keys()
+        .filter(|key| {
+            let mut changed = definition.clone();
+            changed.remove(*key);
+            changed.try_into::<GameDefinition>().is_ok()
+        })
+        .collect();
+    assert_eq!(optional, ["agreement", "files", "outgoing"]);
+}
+
+#[test]
+fn the_default_is_no_outgoing_connection() {
+    let game = parse(&MINECRAFT.replace("outgoing = \"https\"\n", ""));
+    assert_eq!(game.outgoing, Outgoing::None);
+}
+
+#[test]
+fn rejects_a_definition_that_opens_the_server() {
+    let error = error_after(TERRARIA, "password = \"{password}\"\n", "");
+    assert!(error.contains("would accept each player"), "{error}");
+    let error = error_after(TERRARIA, "\"-noupnp\"", "\"-pass\", \"{password}\"");
+    assert!(error.contains("other programs can see"), "{error}");
+    let error = error_after(TERRARIA, "access = \"password\"", "access = \"allowlist\"");
+    assert!(error.contains("`access` is not `password`"), "{error}");
+    error_after(TERRARIA, "access = \"password\"", "access = \"none\"");
+}
+
+#[test]
+fn rejects_a_definition_with_an_incorrect_value() {
+    for (text, from, to) in [
+        (MINECRAFT, "\"mojang\"", "\"script\""),
+        (MINECRAFT, "\"{java}\"", "\"java\""),
+        (MINECRAFT, "runtime = \"java\"", "runtime = \"none\""),
+        (MINECRAFT, "{memory_mib}", "{env.HOME}"),
+        (MINECRAFT, "{ports.game}", "{ports.rcon}"),
+        (MINECRAFT, "port = \"game\"", "port = \"web\""),
+        (MINECRAFT, "\"tcp\"", "\"sctp\""),
+        (MINECRAFT, "25565", "0"),
+        (MINECRAFT, "25565", "65536"),
+        (MINECRAFT, "[\"world\"]", "[]"),
+        (MINECRAFT, "[\"world\"]", "[\"../world\"]"),
+        (MINECRAFT, "\"server.properties\"", "\"/etc/passwd\""),
+        (MINECRAFT, "https://aka", "http://aka"),
+        (MINECRAFT, "timeout_seconds = 120", "timeout_seconds = 0"),
+        (MINECRAFT, "console = \"stop\"", "console = \"save\\nstop\""),
+        (
+            MINECRAFT,
+            "[[ports]]",
+            "[[ports]]\nid='game'\nprotocol='udp'\ndefault=1\n[[ports]]",
+        ),
+        (TERRARIA, "TerrariaServer.exe", "C:/Windows/cmd.exe"),
+        (TERRARIA, "TerrariaServer.exe", "../cmd.exe"),
+        (TERRARIA, "105600", "\"105600\""),
+        (TERRARIA, "\"utf-16\"", "\"latin-1\""),
+    ] {
+        error_after(text, from, to);
+    }
+}
