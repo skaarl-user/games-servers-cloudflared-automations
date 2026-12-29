@@ -18,6 +18,9 @@
 
 mod computer;
 mod error;
+#[cfg(all(windows, feature = "installation-test"))]
+#[cfg(test)]
+mod installation_test;
 mod methods;
 mod packages;
 mod pacman;
