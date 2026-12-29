@@ -249,7 +249,7 @@ async fn an_error_does_not_show_the_full_address() {
     let error = client.fetch(&files.url("/"), 100).await.unwrap_err();
     assert!(
         !format!("{error} {error:?}").contains("secret"),
-        "{error:?}"
+        "the error shows the full address"
     );
     // The user must know which host is not available.
     assert!(error.to_string().contains("second.test"), "{error}");
