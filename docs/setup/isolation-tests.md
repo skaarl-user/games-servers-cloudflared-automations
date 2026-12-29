@@ -96,5 +96,6 @@ If this job fails, the workflow makes no draft release. See [builds](builds.md#w
 - The Minecraft server is not in these tests, because the owner must accept its agreement first. Session 5 adds it.
 - The Java test shows only that Java starts, accepts a connection, and writes a file.
 - The test of the keys holds the key F24, which usual keyboards do not have. It releases this key at the end.
+  Windows can block this key if a window with administrator rights is active. The program then shows a `NOTE`.
 - The attacker copies the screen with the older Windows functions. The test does not examine other methods, such as the Desktop Duplication API.
 - The program replaces the text in the clipboard before the attack "read the clipboard". Copy your text again after the test.

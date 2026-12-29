@@ -176,8 +176,8 @@ The results are in [the experiments](../research/architecture-experiments.md#iso
 
 - Linux: all attacks failed with the two layers. The real Terraria server operated without a network, and the relay carried its traffic.
 - Linux: the [isolation tests](../setup/isolation-tests.md) of the implementation pass, also with Java 25 and the real Terraria server.
-- Windows: the attacks on files, programs, and the network fail in Windows Sandbox.
-  **The desktop of the user, Java, and Terraria are not tested yet** after the last corrections.
+- Windows: all attacks in the test failed in Windows Sandbox. This includes the desktop of the user.
+  **Java and Terraria have no result on Windows yet.**
 - Two other projects started Java in AppContainer on Windows 11 [6][8].
 - The isolation tests on Windows must pass before we write the code for the games.
 

@@ -143,7 +143,23 @@ They gave the same results with administrator rights and as a user without them:
 | The clipboard | **The attacker could read it.** Windows permits all apps to use the desktop of the user. |
 | A start without the right to connect to the internet | **Error 87.** Windows refuses a list of capabilities that is empty but has an address. |
 
-We corrected the two defects after this test. The test did not include Java and Terraria.
+We corrected the two defects and did the tests again on the same day. All attacks in the test failed in the isolation:
+
+| Part | Result |
+|---|---|
+| The attacks of the first test | Refused, also without the right to connect to the internet |
+| The clipboard, the screen, the keys, and the windows on the desktop of the server | Refused |
+| The same attacks on the desktop of the user | Refused. Windows did not let the attacker open the window station `WinSta0`. |
+| The memory limit, the stop by force, the time limit, and the end of the daemon | Operate |
+| A start when the daemon is already in a job of a different program | Operates. The documentation of Microsoft says that such a job cannot have limits for the user interface [5]. |
+| Java and Terraria | No result yet |
+
+The usual user could not test the attack on the keys, because this attack was also not possible without isolation.
+
+We also tried two stronger limits. We do not use them, because the attacks failed without them:
+
+- A less privileged AppContainer (LPAC). The server could not open its local port with the rights of our test.
+- A token without the identity of the logon session. All tests gave the same results.
 
 Before this test, we started the programs with Wine, which has no AppContainer. The launcher found the hole and refused to start the game server.
 With a changed copy without this check, the relay, the stop command, and the stop after a failure of the daemon operated.
@@ -186,3 +202,4 @@ We read the source code of two crates. We did not run them.
 2. [Minecraft client in AppContainer, OneLauncherSandboxed](https://github.com/dxxxxy/OneLauncherSandboxed/pull/1). This is not vendor documentation.
 3. [Local connections of packaged apps, Microsoft](https://learn.microsoft.com/en-us/windows/uwp/communication/interprocess-communication)
 4. [Network access of AppContainer, Project Zero](https://projectzero.google/2021/08/understanding-network-access-windows-app.html)
+5. [Nested jobs, Microsoft](https://learn.microsoft.com/en-us/windows/win32/procthread/nested-jobs)
