@@ -103,8 +103,9 @@ The server archive 1.4.6.2 refers to `Microsoft.Xna.Framework`, but it does not 
 | Wine 9: the installers for Java 8, 17, 21, and 25 and for `cloudflared`, with our code | Correct. The software found and started each program. |
 | Wine 9: the installer of Tailscale | It fails with the code 1603. Wine is not Windows, so this shows nothing about Windows. |
 | The lists of Adoptium and Tailscale | Our code read the real data |
-| The list of `cloudflared` | Our code read a copy of its form only. The cloud environment cannot get the real list. |
-| `winget`, and all installers on real Windows | Not tested. Use the [installation tests](../setup/installation-tests.md). |
+| Windows Server 2025, in the [third run of `rc.yml`](https://github.com/skaarl-user/games-servers-cloudflared-automations/actions/runs/52450531804): Java 8, 17, 21, and 25, `cloudflared`, and Tailscale | Correct with `winget` and with the installers of the publishers. The software found and started each program. |
+| The list of `cloudflared` | Our code read the real data in the same run |
+| The installer of the XNA Framework with our code, and all installers on Windows 11 | Not tested. Use the [installation tests](../setup/installation-tests.md). |
 
 ## Errors in the screenshots
 
