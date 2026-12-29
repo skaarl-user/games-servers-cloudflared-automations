@@ -65,4 +65,5 @@ Use one term for one thing. Use these terms in all documents, code comments, com
 | Update channel | A sequence of releases that the updater follows: `stable` or `rc`. |
 | UPnP | A protocol that lets software add port forwarding rules to a router. |
 | User | A person who installs and operates the software. |
+| Window station | A Windows object that contains desktops and one clipboard. The user sees only the station `WinSta0`. |
 | Windows Sandbox | A temporary, isolated Windows on the same computer. It deletes everything when it closes. |

@@ -53,6 +53,7 @@ Use AppContainer on Windows. Use `bubblewrap` and Landlock on Linux.
 |---|---|---|
 | Files | AppContainer. Each game server has its own identity and its own directory. | `bubblewrap` shows only the system programs and the directory of the server |
 | Other programs | AppContainer, and a rule that refuses new child processes | Own process list. Landlock refuses signals and abstract sockets. |
+| Desktop of the user | A hidden desktop for each game server, and a job object that refuses the clipboard and the windows of other programs | `bubblewrap` does not show the sockets of the desktop |
 | Network | No network right for Terraria. The right `internetClient` for Minecraft. | No network for Terraria. Only outgoing port 443 for Minecraft, through Landlock. |
 | Resources | Job object: memory limit, and a stop of all processes | `systemd` limits for the memory and the number of processes, and a stop with the daemon |
 | Rights | No administrator rights | No capabilities, and `no_new_privs` |
@@ -90,6 +91,18 @@ flowchart LR
 - Give the game server an environment without data of the user. All directories of the user become the directory of the server.
 - Set the name of the computer in this environment to `game-server`. Reason: Terraria sends this name to each person who connects.
 
+### Desktop of the user on Windows
+
+AppContainer alone does not protect the desktop of the user. In our first test, the attacker could read the clipboard.
+The cause: Windows permits all apps to use the desktop, because an app must be able to show its window.
+
+- Start each game server on its own hidden desktop. Such a desktop has its own windows and gets no keys.
+- Put the hidden desktops into a window station that is not the station of the user. It has a different clipboard.
+- Set all limits for the user interface in the job object. They also apply if the attacker opens the desktop of the user again.
+- If Windows cannot make the hidden desktop or set the limits, do not start the game server.
+
+All game servers of one user share the hidden window station, but they have no right to its clipboard. Only an administrator can make more stations.
+
 ### Rules for Linux
 
 - Refuse to start if the kernel does not have Landlock ABI version 6 (Linux 6.12). Use the functions of version 10 if they are available.
@@ -122,6 +135,8 @@ A test program does the actions of an attacker in the isolation. Each action mus
 - Connect to the local network, to `localhost`, to the local protocol, and to a socket of a different program.
 - Start a child process, stop a different process, and read its memory.
 - Use a link to make the daemon copy a file of the user.
+- On Windows: read the clipboard, copy the screen, read the keys that the user presses, and find a window of the user.
+  The attacker tries this on its own desktop, and then on the desktop of the user.
 
 Then the real Minecraft and Terraria servers must start, accept a player, save the world, and stop.
 
@@ -142,7 +157,7 @@ Then the real Minecraft and Terraria servers must start, accept a player, save t
 - The Windows firewall rule is for `gsmd`, not for Java. The same rule is sufficient for each game.
 - `bubblewrap` is a necessary dependency of the Arch Linux package.
 - If a kernel does not permit `bubblewrap`, the software does not start a game server. It tells the user the cause.
-- The isolation adds one small program and 29 Windows functions to our source code. The first estimate was ten.
+- The isolation adds one small program and 38 Windows functions to our source code. The first estimate was ten.
 
 ### Remaining risks
 
@@ -161,7 +176,9 @@ The results are in [the experiments](../research/architecture-experiments.md#iso
 
 - Linux: all attacks failed with the two layers. The real Terraria server operated without a network, and the relay carried its traffic.
 - Linux: the [isolation tests](../setup/isolation-tests.md) of the implementation pass, also with Java 25 and the real Terraria server.
-- Windows: **the tests exist, but they did not run on Windows.** Two other projects started Java in AppContainer on Windows 11 [6][8].
+- Windows: the attacks on files, programs, and the network fail in Windows Sandbox.
+  **The desktop of the user, Java, and Terraria are not tested yet** after the last corrections.
+- Two other projects started Java in AppContainer on Windows 11 [6][8].
 - The isolation tests on Windows must pass before we write the code for the games.
 
 ## Sources

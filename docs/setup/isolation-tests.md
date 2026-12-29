@@ -44,7 +44,8 @@ The Linux kernel must be version 6.12 or later. In the development container, us
 
 [Windows Sandbox](sandbox-test.md) tests the isolation on Windows 11 before a merge. It does not change your computer.
 
-The test needs a network, because it downloads Java, the XNA Framework, and the Terraria server. The script verifies the hash of each file.
+The tests need Java, the XNA Framework, and the Terraria server. The Sandbox can be without internet access.
+Thus, download these files to your computer first. The script verifies the hash of each file.
 Smart App Control blocks programs without a signature. Thus, the kit turns it off in the Sandbox only.
 
 The Sandbox gives administrator rights to each program, but our software usually operates without them.
@@ -57,11 +58,12 @@ Thus, the script does all tests two times: with administrator rights, and as a n
 ### Steps
 
 1. Turn on Windows Sandbox. This is [step 1](sandbox-test.md#step-1-turn-on-windows-sandbox) of the `.msi` test. Do it one time only.
-2. Get the kit from Claude. It is one `.zip` file.
-3. Extract the kit to `C:\gsm-isolation`. The file `gsm-isolation.wsb` must be directly in this directory.
-4. Open `C:\gsm-isolation\gsm-isolation.wsb`. The Sandbox starts, and the test starts automatically.
+2. Get the kit from Claude. It is one `.zip` file with a block of PowerShell commands.
+3. Paste the block into a usual PowerShell window. It verifies the kit, and extracts it to `C:\gsm-isolation`.
+   Then it downloads the three files into the same directory.
+4. The block opens `gsm-isolation.wsb`. The Sandbox starts, and the test starts automatically.
 5. If Windows asks for approval in the Sandbox, select **Yes**. If it asks about the firewall, select **Cancel**.
-6. Wait for the line `END OF THE TEST`. A second window opens for the tests of the new user, and it closes at the end.
+6. Wait for the line `END OF THE TEST`. A second window opens for the tests of the new user. It stays empty, and it closes at the end.
 7. Close the Sandbox.
 8. Send the file `C:\gsm-isolation\results\results.txt` to Claude.
 
@@ -71,14 +73,18 @@ The Sandbox can read `C:\gsm-isolation`, and it can write only into its director
 
 | File | Source |
 |---|---|
-| `gsm-launcher.exe`, `gsm-isolation-test.exe` | The command below |
+| `gsm-launcher.exe`, `gsm-isolation-test.exe` | The first command below |
+| `gsm-os-tests.exe` | The unit tests of `gsm-os`. The second command below makes them with a different name. |
 | `test-isolation.ps1` | [`packaging/windows/`](../../packaging/windows/test-isolation.ps1) |
 | `gsm-isolation.wsb`, `isolation-in-sandbox.ps1` | [`packaging/windows/sandbox/`](../../packaging/windows/sandbox) |
 | `results` | An empty directory |
 
 ```sh
 cargo build --release --locked --package gsm-launcher --features isolation-test --target x86_64-pc-windows-gnu
+cargo test --release --locked --no-run --package gsm-os --all-features --target x86_64-pc-windows-gnu
 ```
+
+The addresses and the hashes of the three downloads are in `test-isolation.ps1`. A file in the kit directory must keep its original name.
 
 ## GitHub
 
@@ -89,4 +95,6 @@ If this job fails, the workflow makes no draft release. See [builds](builds.md#w
 
 - The Minecraft server is not in these tests, because the owner must accept its agreement first. Session 5 adds it.
 - The Java test shows only that Java starts, accepts a connection, and writes a file.
+- The test of the keys holds the key F24, which usual keyboards do not have. It releases this key at the end.
+- The attacker copies the screen with the older Windows functions. The test does not examine other methods, such as the Desktop Duplication API.
 - The program replaces the text in the clipboard before the attack "read the clipboard". Copy your text again after the test.

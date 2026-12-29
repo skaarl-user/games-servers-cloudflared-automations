@@ -45,4 +45,4 @@
 ## Effects
 
 - A reviewer finds all our `unsafe` code in one crate.
-- The isolation needs 29 Windows functions. All our `unsafe` code is for Windows. The Linux code has none.
+- The isolation needs 38 Windows functions. All our `unsafe` code is for Windows. The Linux code has none.

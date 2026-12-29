@@ -3,7 +3,7 @@
 Date: 2026-12-28. This document is research, not a decision.
 We made small test programs to prove the facts in the [ADRs](../adr/README.md). They are not product code, and they are not in this repository.
 
-All tests used Linux and Rust 1.100.1. No test used Windows.
+All tests used Linux and Rust 1.100.1. Only the [isolation tests](#isolation-on-windows) also used Windows.
 
 ## Signed updates
 
@@ -131,8 +131,21 @@ Without the options, the containers do not permit `bubblewrap`. The software the
 
 ## Isolation on Windows
 
-Nobody tested our design on Windows.
-We started the programs with Wine, which has no AppContainer. The launcher found the hole and refused to start the game server.
+On 2026-12-29, the [isolation tests](../setup/isolation-tests.md) operated for the first time in Windows Sandbox (Windows 10.0.26100).
+They gave the same results with administrator rights and as a user without them:
+
+| Part | Result |
+|---|---|
+| Files of the user, of a second game server, and of a drive that permits all users | Refused |
+| Programs on this computer through TCP, UDP, and the local protocol | Refused |
+| A child process, a different process, and a link to a directory of the user | Refused |
+| The relay, the stop command, and the saved world | Operate |
+| The clipboard | **The attacker could read it.** Windows permits all apps to use the desktop of the user. |
+| A start without the right to connect to the internet | **Error 87.** Windows refuses a list of capabilities that is empty but has an address. |
+
+We corrected the two defects after this test. The test did not include Java and Terraria.
+
+Before this test, we started the programs with Wine, which has no AppContainer. The launcher found the hole and refused to start the game server.
 With a changed copy without this check, the relay, the stop command, and the stop after a failure of the daemon operated.
 
 These facts come from other projects and from the documentation of Microsoft:
